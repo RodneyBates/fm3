@@ -30,11 +30,6 @@ MODULE FM3Patch
   *)
 
   = BEGIN (*PutBwdPatch*) 
-      <* ASSERT RdBack = FM3Globals . PatchRdBack *>
-  IF ValueL = 17L
-  THEN ValueL := 27L
-  END
-; 
       TRY
         FM3Compress . PutBwd ( RdBack , ValueL ) 
       EXCEPT OSError . E ( EMsg )
@@ -51,7 +46,7 @@ MODULE FM3Patch
 
 (*EXPORTED*)
 ; PROCEDURE SkipRt ( SkipNo : INTEGER )
-  (* Reading R2L, initial (right) end of a range of to be skipped tokens. *)
+  (* Reading R2L, initial (right) end of a range of to-be-skipped tokens. *)
 
   = BEGIN 
       WITH WSkipNoStack = FM3Globals . SkipNoStack
@@ -185,16 +180,6 @@ MODULE FM3Patch
       END (*IF*) 
     END CopyOperandsReverse
 
-(*Temporary, for debugging.*)
-; PROCEDURE xxxtest ( Coord : LONGINT )
-
-  = BEGIN (*xxxtest*)
-      IF Coord = 25L
-      THEN
-        <* ASSERT Coord = 25L *>
-      END 
-    END xxxtest
-    
 (*EXPORTED*) 
 ; PROCEDURE GetTokCode
     ( LMPass1Coord : LONGINT ; VAR (*OUT*) Result : TokResultTyp )
@@ -212,13 +197,6 @@ MODULE FM3Patch
   ; VAR LPass1RdBack : RdBackFile . T 
   ; VAR LPatchRdBack : RdBackFile . T
 
-; LDebug : INTEGER 
-; PROCEDURE Catch ()
-  = BEGIN IF LPatchStackTopCoord  = 17L
-          THEN LDebug := 23
-          END 
-          END Catch
-
   ; BEGIN (* GetTokCode *) 
       LUnitTRef := FM3Units . UnitTStackTopRef 
     (* ItkSkip[Lt|Rt] pairs are inserted during pass 1 and acted-on in pass 2.*)
@@ -229,7 +207,6 @@ MODULE FM3Patch
     ; LOOP (* Thru' a sequence of SkipRt & SkipLt tokens plus one other. *)  
         LPass1Coord := RdBackFile . LengthL ( LPass1RdBack )
       ; LPatchStackTopCoord := FM3Compress . GetBwd ( LPatchRdBack )
-; Catch ( ) 
       ; IF LPass1Coord <= LMPass1Coord
            (* ^Nothing more to read from the Pass1 file. *) 
            AND RdBackFile . LengthL ( LPatchRdBack )
@@ -288,7 +265,6 @@ MODULE FM3Patch
           (* Also change the token code to its patched counterpart. *) 
           (* Reading RtoL toward BOF.  Writing RtoL towards EOF/TOS. *) 
             LPatchStackTopCoord := FM3Compress . GetBwd ( LPass1RdBack ) 
-; Catch ( ) 
           ; CopyOperandsInOrder
               ( FM3Utils . TokenOpndCt ( LToken )
                 (* ^This number does not include the patch-at coordinate. *) 

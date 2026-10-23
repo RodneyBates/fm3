@@ -78,28 +78,37 @@ INTERFACE FM3Messages
   RAISES { Thread . Alerted } 
 
 ; PROCEDURE Info
-    ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL ) 
+    ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL ; CT := 1 ) 
   RAISES { Thread . Alerted } 
 
 ; PROCEDURE InfoArr
-    ( READONLY Frags : ARRAY OF REFANY ; Pos := FM3Base . PositionNull )
+    ( READONLY Frags : ARRAY OF REFANY
+    ; Pos := FM3Base . PositionNull
+    ; Ct := 1 
+    )
   RAISES { Thread . Alerted } 
 
 ; PROCEDURE
-    Warning ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL ) 
+    Warning ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL ; Ct := 1 ) 
   RAISES { Thread . Alerted } 
 
 (*EXPORTED*)
 ; PROCEDURE WarningArr
-    ( READONLY Frags : ARRAY OF REFANY ; Pos := FM3Base . PositionNull )
+    ( READONLY Frags : ARRAY OF REFANY
+    ; Pos := FM3Base . PositionNull
+    ; Ct := 1 
+    )
   RAISES { Thread . Alerted }
 
 ; PROCEDURE Error
-    ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL ) 
+    ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL ; Ct := 1 ) 
   RAISES { Thread . Alerted } 
 
 ; PROCEDURE ErrorArr
-    ( READONLY Frags : ARRAY OF REFANY ; Pos := FM3Base . PositionNull ) 
+    ( READONLY Frags : ARRAY OF REFANY
+    ; Pos := FM3Base . PositionNull
+    ; Ct := 1
+    ) 
   RAISES { Thread . Alerted } 
 
 ; PROCEDURE Indent

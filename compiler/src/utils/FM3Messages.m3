@@ -239,9 +239,20 @@ MODULE FM3Messages
 (* Within a unit, Info, Warning, and Error are collected, sorted by
    line/column, and written to stdout at the end of the unit. *)
 
+; PROCEDURE CountUnitInfos ( Ct : INTEGER )
+
+  = VAR LUnitRef : FM3Units . UnitRefTyp 
+
+  ; BEGIN (*CountUnitInfos*)
+      IF Ct = 0 THEN RETURN END (*IF*) 
+    ; LUnitRef := FM3Units . UnitTStackTopRef ^ . UttUnitRef 
+    ; IF LUnitRef = NIL THEN RETURN END (*IF*) 
+    ; INC ( LUnitRef ^ . UntInfoCt , Ct ) 
+    END CountUnitInfos
+
 (*EXPORTED*)
 ; PROCEDURE Info
-    ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL )
+    ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL ; Ct := 1 )
   RAISES { Thread . Alerted } 
 
   = VAR LMsg : TEXT 
@@ -254,6 +265,7 @@ MODULE FM3Messages
              ) 
     ; PutStdOut ( LMsg )
     ; PutUnitLog ( LMsg ) 
+    ; CountUnitInfos ( Ct ) 
     END Info 
 
 ; VAR GInfoLabel := ARRAY [ 0 .. 2 ] OF REFANY 
@@ -264,7 +276,10 @@ MODULE FM3Messages
 
 (*EXPORTED*)
 ; PROCEDURE InfoArr
-    ( READONLY Frags : ARRAY OF REFANY ; Pos := FM3Base . PositionNull )
+    ( READONLY Frags : ARRAY OF REFANY
+    ; Pos := FM3Base . PositionNull
+    ; Ct := 1
+    )
   RAISES { Thread . Alerted } 
 
   = VAR LMsg : TEXT 
@@ -273,11 +288,23 @@ MODULE FM3Messages
       LMsg := CodeMsgText ( Pos , GInfoLabel , Frags ) 
     ; PutStdOut ( LMsg )
     ; PutUnitLog ( LMsg ) 
+    ; CountUnitInfos ( Ct ) 
     END InfoArr 
+
+; PROCEDURE CountUnitWarnings ( Ct : INTEGER )
+
+  = VAR LUnitRef : FM3Units . UnitRefTyp 
+
+  ; BEGIN (*CountUnitWarnings*)
+      IF Ct = 0 THEN RETURN END (*IF*) 
+    ; LUnitRef := FM3Units . UnitTStackTopRef ^ . UttUnitRef 
+    ; IF LUnitRef = NIL THEN RETURN END (*IF*) 
+    ; INC ( LUnitRef ^ . UntWarningCt , Ct ) 
+    END CountUnitWarnings
 
 (*EXPORTED*)
 ; PROCEDURE Warning
-    ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL )
+    ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL ; Ct := 1 )
   RAISES { Thread . Alerted }
 
   = VAR LMsg : TEXT 
@@ -290,6 +317,7 @@ MODULE FM3Messages
              ) 
     ; PutStdOut ( LMsg ) 
     ; PutUnitLog ( LMsg ) 
+    ; CountUnitWarnings ( Ct ) 
     END Warning
 
 ; VAR GWarningLabel := ARRAY [ 0 .. 2 ] OF REFANY
@@ -300,7 +328,10 @@ MODULE FM3Messages
 
 (*EXPORTED*)
 ; PROCEDURE WarningArr
-    ( READONLY Frags : ARRAY OF REFANY ; Pos := FM3Base . PositionNull )
+    ( READONLY Frags : ARRAY OF REFANY
+    ; Pos := FM3Base . PositionNull
+    ; Ct := 1 
+    )
   RAISES { Thread . Alerted }
 
   = VAR LMsg : TEXT 
@@ -309,11 +340,23 @@ MODULE FM3Messages
       LMsg := CodeMsgText ( Pos , GWarningLabel , Frags ) 
     ; PutStdOut ( LMsg ) 
     ; PutUnitLog ( LMsg ) 
+    ; CountUnitWarnings ( Ct ) 
     END WarningArr
+
+; PROCEDURE CountUnitErrors ( Ct : INTEGER )
+
+  = VAR LUnitRef : FM3Units . UnitRefTyp 
+
+  ; BEGIN (*CountUnitErrors*)
+      IF Ct = 0 THEN RETURN END (*IF*) 
+    ; LUnitRef := FM3Units . UnitTStackTopRef ^ . UttUnitRef 
+    ; IF LUnitRef = NIL THEN RETURN END (*IF*) 
+    ; INC ( LUnitRef ^ . UntErrorCt , Ct ) 
+    END CountUnitErrors
 
 (*EXPORTED*)
 ; PROCEDURE Error
-    ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL )
+    ( T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8 : TEXT := NIL ; Ct := 1 )
   RAISES { Thread . Alerted }
 
   = VAR LMsg : TEXT 
@@ -325,7 +368,8 @@ MODULE FM3Messages
              , T1 , T2 , T3 , T4 , T5 , T6 , T7 , T8
              ) 
     ; PutStdOut ( LMsg ) 
-    ; PutUnitLog ( LMsg ) 
+    ; PutUnitLog ( LMsg )
+    ; CountUnitErrors ( Ct ) 
     END Error
 
 ; VAR GErrorLabel := ARRAY [ 0 .. 2 ] OF REFANY
@@ -336,7 +380,10 @@ MODULE FM3Messages
 
 (*EXPORTED*)
 ; PROCEDURE ErrorArr
-    ( READONLY Frags : ARRAY OF REFANY ; Pos := FM3Base . PositionNull ) 
+    ( READONLY Frags : ARRAY OF REFANY
+    ; Pos := FM3Base . PositionNull
+    ; Ct := 1
+    ) 
   RAISES { Thread . Alerted } 
 
   = VAR LMsg : TEXT 
@@ -345,6 +392,7 @@ MODULE FM3Messages
       LMsg := CodeMsgText ( Pos , GErrorLabel , Frags ) 
     ; PutStdOut ( LMsg ) 
     ; PutUnitLog ( LMsg ) 
+    ; CountUnitErrors ( Ct ) 
     END ErrorArr
 
 (*EXPORTED*)

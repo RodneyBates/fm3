@@ -2675,7 +2675,7 @@ MODULE FM3Pass1
         ; IF Clt . CltRemoveUnusedDecls IN FM3CLOptions . OptionTokSet
              AND ScopeRef = LUnitRef ^ . UntScopeRef 
              AND FM3Units . CurrentUnitIsModule ( ) 
-          THEN (* It's a module. *) 
+          THEN (* It's a module scope+. *) 
             ScopeRef ^ . ScpDeclIdSet 
               := IntSets . Difference
                    ( ScopeRef ^ . ScpDeclIdSet , LEscapingRefSet )

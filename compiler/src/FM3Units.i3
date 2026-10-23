@@ -119,7 +119,10 @@ INTERFACE FM3Units
       ; UntPass3Result : INTEGER := - 1
       ; UntFirstTrueDeclNo : INTEGER := 1 
         (* ^In the unit's top-level scope.  As opposed to imported proxies,
-            which are all lower-numbered. *) 
+            which are all lower-numbered. *)
+      ; UntInfoCt := 0 
+      ; UntWarningCt := 0   
+      ; UntErrorCt := 0 
       ; UntStdTok : FM3SrcToks . TokTyp := FM3Base . TokNull
         (* ^Derived from unit file name. *)
       ; UntKind := UnitKindTyp . UkNull 
@@ -156,6 +159,9 @@ INTERFACE FM3Units
         , UntParseResult := - 1 
         , UntPass2Result := - 1
         , UntPass3Result := - 1
+        , UntInfoCt := 0
+        , UntWarningCt := 0  
+        , UntErrorCt := 0 
         , UntFirstTrueDeclNo := 1 
         , UntStdTok := FM3Base . TokNull
         , UntKind := UnitKindTyp . UkNull 

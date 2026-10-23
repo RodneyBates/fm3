@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2024  Rodney M. Bates.                                    *)
+(* Copyright 2023..2026  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -18,7 +18,7 @@ MODULE FM3Globals
 (*EXPORTED*) 
 ; PROCEDURE Init ( )
 
-  = BEGIN
+  = BEGIN (*Init*)
       InitM3RwTbl ( )
     ; InitPgRwTbl ( ) 
     ; SkipNoStack 
@@ -53,7 +53,7 @@ MODULE FM3Globals
 (*EXPORTED*) 
 ; PROCEDURE Finalize ( )
 
-  = BEGIN 
+  = BEGIN (*Finalize*)
       <* ASSERT
            VarArray_Int_Int . TouchedRange ( SkipNoStack ) 
              = Ranges_Int . RangeTyp { 0 , 0 }

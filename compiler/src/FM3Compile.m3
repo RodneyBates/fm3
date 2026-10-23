@@ -667,6 +667,9 @@ MODULE  FM3Compile
     ; UnitRef ^ . UntParseResult := 0
     ; UnitRef ^ . UntPass2Result := - 1
     ; UnitRef ^ . UntPass3Result := - 1
+    ; UnitRef ^ . UntInfoCt := 0  
+    ; UnitRef ^ . UntWarningCt := 0   
+    ; UnitRef ^ . UntErrorCt := 0
     ; UnitRef ^ . UntFirstTrueDeclNo := 1 
     ; UnitRef ^ . UntStdTok := FM3Base . TokNull
     ; UnitRef ^ . UntKind := FM3Units . UnitKindTyp . UkNull 
