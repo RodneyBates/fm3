@@ -15,7 +15,8 @@ MODULE FM3DisAsm
 ; IMPORT Pathname
 ; IMPORT Rd 
 ; IMPORT Text 
-; IMPORT TextRd  
+; IMPORT TextRd
+; IMPORT Thread
 ; IMPORT Wr 
 
 ; IMPORT IntSets 
@@ -65,7 +66,8 @@ MODULE FM3DisAsm
     
   = VAR LLengthL , LValueL : LONGINT
 
-  ; BEGIN
+  ; <* FATAL Thread . Alerted , Wr . Failure *>
+    BEGIN
       LLengthL := RdBackFile . LengthL ( RBT ) 
     ; LValueL := FM3Compress . GetBwd ( RBT )
     ; IF Verbose
@@ -106,7 +108,8 @@ MODULE FM3DisAsm
     = VAR LOpndL : LONGINT
     ; VAR LOpndI : INTEGER 
     
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         LOpndL := ReadAndPutPrefix ( RBT , WrT )
       ; LOpndI := VAL ( LOpndL , INTEGER ) 
       ; Wr . PutText ( WrT , OpndIndent ) 
@@ -116,7 +119,8 @@ MODULE FM3DisAsm
       ; RETURN LOpndI 
       END DibPutOpnd  
 
-  ; BEGIN (* DumpInterpretBwd *) 
+  ; <* FATAL Thread . Alerted , Wr . Failure *>
+    BEGIN (* DumpInterpretBwd *) 
       FM3SharedUtils . LoadSets ( ) (* Probably redundant. *)
     ; FetchOptions ( ) 
 
@@ -296,7 +300,8 @@ MODULE FM3DisAsm
 
     = VAR LOpndL : LONGINT
     
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         LOpndL := ReadAndPutPrefix ( RBT , WrT )
       ; Wr . PutText ( WrT , OpndIndent ) 
       ; Wr . PutText ( WrT , Label ) 
@@ -307,7 +312,8 @@ MODULE FM3DisAsm
   ; PROCEDURE DobLongArg ( ArgNo : INTEGER ; Tag : CHAR )
     = VAR LArgL : LONGINT
 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         IF ArgNo > 0 THEN Wr . PutChar ( WrT , ',' ) END (*IF*) 
       ; LArgL := FM3Compress . GetBwd ( RBT )
       ; Wr . PutChar ( WrT , Tag ) 
@@ -321,7 +327,8 @@ MODULE FM3DisAsm
     = VAR LArgL : LONGINT
     ; VAR LVal : TEXT 
 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         IF ArgNo > 0 THEN Wr . PutChar ( WrT , ',' ) END (*IF*)
       ; LArgL := FM3Compress . GetBwd ( RBT )
       ; IF LArgL = 0L THEN LVal := "FALSE" ELSE LVal := "TRUE" END (*IF*)  
@@ -331,7 +338,8 @@ MODULE FM3DisAsm
   ; PROCEDURE DobLineNoArg ( ArgNo : INTEGER )
     = VAR LArgL : LONGINT
 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         IF ArgNo > 0 THEN Wr . PutChar ( WrT , ',' ) END (*IF*)
       ; LArgL := FM3Compress . GetBwd ( RBT )
       ; Wr . PutChar ( WrT , 'N' ) 
@@ -341,7 +349,8 @@ MODULE FM3DisAsm
   ; PROCEDURE DobColNoArg ( ArgNo : INTEGER )
     = VAR LArgL : LONGINT
 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         IF ArgNo > 0 THEN Wr . PutChar ( WrT , ',' ) END (*IF*)
       ; LArgL := FM3Compress . GetBwd ( RBT )
       ; Wr . PutChar ( WrT , 'H' ) 
@@ -351,7 +360,8 @@ MODULE FM3DisAsm
   ; PROCEDURE DobPosArg ( ArgNo : INTEGER )
     = VAR LLineL , LColL: LONGINT
 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         IF ArgNo > 0 THEN Wr . PutChar ( WrT , ',' ) END (*IF*)
       ; LLineL := FM3Compress . GetBwd ( RBT )
       ; LColL := FM3Compress . GetBwd ( RBT )
@@ -368,7 +378,8 @@ MODULE FM3DisAsm
     ; VAR LIdentOAChars : FM3OpenArray_Char . T 
     ; VAR LIdentName : TEXT 
 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         IF ArgNo > 0 THEN Wr . PutChar ( WrT , ',' ) END (*IF*)
       ; LArgL := FM3Compress . GetBwd ( RBT )
       ; IF LArgL < 0L
@@ -406,7 +417,8 @@ MODULE FM3DisAsm
     = VAR LArgL : LONGINT
     ; VAR LIdentImage : TEXT 
 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         IF ArgNo > 0 THEN Wr . PutChar ( WrT , ',' ) END (*IF*)
       ; LArgL := FM3Compress . GetBwd ( RBT )
       ; LIdentImage := FM3SrcToks . Image ( VAL ( LArgL , FM3SrcToks . TokTyp ) )  
@@ -418,7 +430,8 @@ MODULE FM3DisAsm
   ; PROCEDURE DobDeclNoArg ( ArgNo : INTEGER )
     = VAR LArgL : LONGINT
   (*TODO: track down and display the decl's ident. *) 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         IF ArgNo > 0 THEN Wr . PutChar ( WrT , ',' ) END (*IF*)
       ; LArgL := FM3Compress . GetBwd ( RBT )
       ; Wr . PutChar ( WrT , 'D' ) 
@@ -429,7 +442,8 @@ MODULE FM3DisAsm
     = VAR LArgL : LONGINT
     ; VAR LResult : TEXT 
 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         IF ArgNo > 0 THEN Wr . PutChar ( WrT , ',' ) END (*IF*)
       ; LArgL := FM3Compress . GetBwd ( RBT )
       ; CASE LArgL OF
@@ -450,7 +464,8 @@ MODULE FM3DisAsm
     = VAR LArgL : LONGINT
     
 (* TODO: Show this in hex (and decimal both? *) 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
         IF ArgNo > 0 THEN Wr . PutChar ( WrT , ',' ) END (*IF*)
       ; LArgL := FM3Compress . GetBwd ( RBT )
       ; Wr . PutChar ( WrT , 'C' ) 
@@ -463,7 +478,8 @@ MODULE FM3DisAsm
     = VAR LBaseL : LONGINT
     ; VAR LBase : FM3Fmt . Base
 
-    ; BEGIN
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN
 (* For now, the base argument is omitted from these cases.
    This wants it after the value, but Pass2 wants it before.
    *)
@@ -490,7 +506,8 @@ MODULE FM3DisAsm
     ; VAR LCharL : LONGINT
     ; VAR LCt : INTEGER
 
-    ; BEGIN 
+    ; <* FATAL Thread . Alerted , Wr . Failure *>
+      BEGIN 
         Wr . PutChar ( WrT , ' ' ) 
       ; Wr . PutText ( WrT , FM3IntToks . Name ( LToken ) )
       ; Wr . PutChar ( WrT , '(' )
@@ -525,7 +542,8 @@ MODULE FM3DisAsm
   ; VAR LArgL : LONGINT 
   ; VAR LArgI : INTEGER 
   
-  ; BEGIN (* DisAsmWOperands *) 
+  ; <* FATAL Thread . Alerted , Wr . Failure *>
+    BEGIN (* DisAsmWOperands *) 
       FM3SharedUtils . LoadSets ( )
     ; FetchOptions ( )
 

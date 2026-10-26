@@ -10,7 +10,8 @@ MODULE FM3Scopes
 
 ; IMPORT Fmt
 ; IMPORT Text 
-; IMPORT TextWr  
+; IMPORT TextWr
+; IMPORT Thread 
 ; IMPORT Wr 
 
 ; IMPORT IntRanges
@@ -423,7 +424,8 @@ MODULE FM3Scopes
         END (*IF*) 
       END DsField
 
-  ; BEGIN (*DumpScope*)
+  ; <* FATAL Thread . Alerted , Wr . Failure *>
+    BEGIN (*DumpScope*)
       IF ScopeRef = NIL
       THEN
         Wr . PutText ( WrT , "NIL Scope ref" ) 
