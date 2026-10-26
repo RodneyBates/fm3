@@ -123,12 +123,12 @@ INTERFACE FM3Units
       ; UntInfoCt := 0 
       ; UntWarningCt := 0   
       ; UntErrorCt := 0 
+      ; UntNextDeclNo : INTEGER := 1
       ; UntStdTok : FM3SrcToks . TokTyp := FM3Base . TokNull
         (* ^Derived from unit file name. *)
       ; UntKind := UnitKindTyp . UkNull 
       ; UntUnsafe : BOOLEAN := FALSE  
       ; UntHasStdUnitPragma : BOOLEAN := FALSE (* Has the FM3_STDUNIT pragma. *)
-      ; UntNextDeclNo : INTEGER := 1
       END (*UnitTyp*)
 
 ; CONST UnitNull
@@ -273,6 +273,8 @@ INTERFACE FM3Units
       ; Utt1stReqKind := FM3Base . UnitReqKindTyp . UrkNull
       ; UttState := UnitStateTyp . UsNull
       ; UttInExpImpCycle : BOOLEAN := FALSE
+      ; UttHasImportedErrors := FALSE 
+      ; UttHasLocalErrors := FALSE 
       ; UttIsUsable : BOOLEAN := FALSE 
       END (*UnitTTyp*)
 

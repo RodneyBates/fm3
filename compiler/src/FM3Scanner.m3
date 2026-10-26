@@ -1395,7 +1395,7 @@ MODULE FM3Scanner
         ; GTopSsRef ^ . SsAtEndOfPragma := FALSE
           (* So we won't go negative at the top of the loop. *)
         ELSIF GTopSsRef ^ . SsPragmaDepth = 0
-        THEN
+        THEN (* We're not inside a pragma. *) 
           FM3Utils . ContribToHashI 
              ( (*IN OUT*) GTopSsRef . SsUnitTRef ^ . UttUnitRef ^ . UntHash
              , VAL ( ORD ( Attribute . SaHash ) , FM3Utils . HashTyp ) 
@@ -1405,7 +1405,7 @@ MODULE FM3Scanner
               AND ( Attribute . SaTok = FM3SrcToks . StkClosePragma 
                     OR Attribute . SaTok = FM3SrcToks . StkPragmaId
                   )
-        THEN
+        THEN (* Closing delimiter of a not-nested pragma. *) 
           FM3Utils . ContribToHashI 
              ( (*IN OUT*) GTopSsRef . SsUnitTRef ^ . UttUnitRef ^ . UntHash
              , VAL ( ORD ( Attribute . SaHash ) , FM3Utils . HashTyp ) 

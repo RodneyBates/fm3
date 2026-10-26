@@ -20,17 +20,21 @@ INTERFACE FM3ExpImpProxy
 ; TYPE T
     = RECORD
         EipUnitFileName := "" (* The remote unit. *)
-      ; EipUnitNo := FM3Globals . UnitNoNull (* The remote unit. *) 
+      ; EipHash : FM3Base . HashTyp := FM3Base . HashNull
+        (* Of the version of the Remote interface this proxy imports from. *) 
+      ; EipUnitNo := FM3Globals . UnitNoNull
+          (* Current unit's No of the remote unit. *) 
       ; EipDeclNo := FM3Globals . DeclNoNull(* In the remote unit. *)
         (* DeclNoNull, if this is a reference to the unit itself. *)
       ; EipImportingUnitNo := FM3Globals . UnitNoNull
       ; EipImportingUnitPosition := FM3Base . PositionNull
         (* ^Of the EXPORTS or IMPORT ident that brought the decl in to
-           the unit containing this record.  Its position in the remote
+           the unit containing this proxy record.  Its position in the remote
            unit can be found in the remote unit's Decl node for it.
         *)
       ; EipReqKind := FM3Base . UnitReqKindTyp . UrkNull
-      ; EipIsUsable := FALSE 
+      ; EipHasLocalErrors := FALSE
+      ; EipHasimportedErrors := FALSE 
       END
 ; END FM3ExpImpProxy 
 .

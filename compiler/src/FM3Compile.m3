@@ -873,66 +873,116 @@ MODULE  FM3Compile
     ; RETURN LResult  
     END ReadSemFileRemainder
 
-; PROCEDURE AcquireTransUnits ( UnitTRef : FM3Units . UnitTRefTyp )
+; PROCEDURE AcquireTransUnits
+    ( IntoUnitTRef : FM3Units . UnitTRefTyp
+    ; IntoReqPosition : FM3Base . tPosition
+    )
   (* "Trans" for transitively brought in. *) 
 
-  = VAR AtuUnitRef : FM3Units . UnitRefTyp
+  = VAR AtuIntoUnitRef : FM3Units . UnitRefTyp
   ; VAR AtuImpUnitNoSet : IntSets . T 
   
   ; PROCEDURE VisitProxy
       ( <*UNUSED*> Ss : INTEGER
-      ; VAR (*READONLY*) Elem : VarArray_Int_ExpImpProxy . ElemTyp  
+      ; VAR (*READONLY*) Proxy : VarArray_Int_ExpImpProxy . ElemTyp  
       )
 
-    = VAR LImpUnitTRef : FM3Units . UnitTRefTyp
-    ; VAR LImpUnitHash : FM3Utils . HashTyp
-    ; VAR LImpUnitNo : FM3Globals . UnitNoTyp 
+    = VAR LProxyUnitTRef : FM3Units . UnitTRefTyp
+    ; VAR LRemoteUnitRef : FM3Units . UnitRefTyp
+    ; VAR LRemoteUnitHash : FM3Utils . HashTyp
+    ; VAR LProxyUnitNo : FM3Globals . UnitNoTyp
+
+    (* This is confusing.  "Into" refers to the (previously compiled) unit
+       doing the [ex|im]porting.  "Proxy" refers to the into-unit's view of
+       the [ex|im]ported unit, as it was when the into-unit was compiled
+       against it.  "Remote" refers to the version of the (previously compiled)
+       [ex|im]ported unit that has just been loaded. 
+    *) 
 
     ; BEGIN (*VisitProxy*)
-        LImpUnitTRef := GetUnitTRefOfFileName ( Elem . EipUnitFileName )
-      ; LImpUnitNo := LImpUnitTRef . UttSelfUnitNo 
-      ; IF IntSets . IsElement ( LImpUnitNo , AtuImpUnitNoSet )
-        THEN RETURN
+        LProxyUnitTRef := GetUnitTRefOfFileName ( Proxy . EipUnitFileName )
+      ; LProxyUnitNo := LProxyUnitTRef . UttSelfUnitNo 
+      ; IF IntSets . IsElement ( LProxyUnitNo , AtuImpUnitNoSet )
+        THEN RETURN (* Already did this unit. *) 
         END (*IF*) 
-      ; AcquireUnit
-          ( LImpUnitTRef , Elem . EipImportingUnitPosition , Elem . EipReqKind )
-      ; LImpUnitHash := LImpUnitTRef ^ . UttUnitRef ^ . UntHash
-      ; IF LImpUnitHash # FM3Utils . HashNull
-           AND AtuUnitRef . UntHash # FM3Utils . HashNull
-           AND LImpUnitHash # AtuUnitRef . UntHash
-        THEN
+      ; IF LProxyUnitTRef . UttHasImportedErrors 
+        THEN IntoUnitTRef . UttHasImportedErrors := TRUE
+        ELSIF LProxyUnitTRef . UttHasLocalErrors
+        THEN 
           FM3Messages . ErrorArr
             ( ARRAY OF REFANY
-                { "Version of "
-                , FM3Units. UnitReqKindTag ( Elem . EipReqKind )
+                { FM3Units. UnitReqKindTag ( Proxy . EipReqKind )
                 , "ed, previously compiled unit \""
-                , AtuUnitRef ^ . UntSrcFileSimpleName
-                , "\" is incompatible."
-                , FM3Messages . NLIndent2
-                , "Expected hash = "
-                , FM3Utils . HexImage ( AtuUnitRef . UntHash ) 
-                , "; actual hash = " 
-                , FM3Utils . HexImage ( LImpUnitHash ) 
+                , Proxy . EipUnitFileName 
+                , "\" contains compile errors."
                 } 
-            , Elem . EipImportingUnitPosition  
+            , Proxy . EipImportingUnitPosition
+            , Ct := 0 (* Prevent flood of repeated transitive messages. *)
             ) 
-        ; LImpUnitTRef . UttState := Ust . UsNotUsable 
+        ; IntoUnitTRef . UttHasImportedErrors := TRUE
+        ELSE 
+          AcquireUnit
+            ( LProxyUnitTRef
+            , Proxy . EipImportingUnitPosition
+            , Proxy . EipReqKind
+            )
+        ; LRemoteUnitRef := LProxyUnitTRef . UttUnitRef (* Current version. *)  
+        ; LRemoteUnitHash := LRemoteUnitRef ^ . UntHash
+        ; IF LRemoteUnitHash # FM3Utils . HashNull
+             AND Proxy . EipHash # FM3Utils . HashNull
+             AND LRemoteUnitHash # Proxy . EipHash
+          THEN
+            FM3Messages . ErrorArr
+              ( ARRAY OF REFANY
+                  { "Version of "
+                  , FM3Units. UnitReqKindTag ( Proxy . EipReqKind )
+                  , "ed, previously compiled unit \""
+                  , Proxy . EipUnitFileName 
+                  , "\" is incompatible."
+                  , FM3Messages . NLIndent2
+                  , "Expected hash = "
+                  , FM3Utils . HexImage ( Proxy . EipHash ) 
+                  , "; actual hash = " 
+                  , FM3Utils . HexImage ( LRemoteUnitHash ) 
+                  } 
+              , Proxy . EipImportingUnitPosition
+              , Ct := 0 (* Prevent flood of transitive messages. *) 
+              ) 
+          ; IntoUnitTRef . UttHasImportedErrors := TRUE
+          ELSE (* No problems with [ex|im]ported precompiled nit. *) 
+          END (*IF*) 
         END (*IF*) 
-      ; AtuImpUnitNoSet := IntSets . Include ( AtuImpUnitNoSet , LImpUnitNo )
+      ; AtuImpUnitNoSet := IntSets . Include ( AtuImpUnitNoSet , LProxyUnitNo )
       END VisitProxy
 
   ; VAR LExpImpMap : VarArray_Int_ExpImpProxy . T 
 
   ; BEGIN (*AcquireTransUnits*)
-      IF UnitTRef = NIL THEN RETURN END (*IF*)
-    ; AtuUnitRef := UnitTRef ^ . UttUnitRef
-    ; IF AtuUnitRef = NIL THEN RETURN END (*IF*)
-    ; LExpImpMap := AtuUnitRef ^ . UntExpImpMap 
+      IF IntoUnitTRef = NIL THEN RETURN END (*IF*)
+    ; AtuIntoUnitRef := IntoUnitTRef ^ . UttUnitRef
+    ; IF AtuIntoUnitRef = NIL THEN RETURN END (*IF*)
+    ; LExpImpMap := AtuIntoUnitRef ^ . UntExpImpMap 
     ; IF LExpImpMap = NIL THEN RETURN END (*IF*)
-    ; AtuImpUnitNoSet := IntSets . Empty ( ) 
+    ; AtuImpUnitNoSet := IntSets . Empty ( )
+    ; FM3Units . PushUnitT ( IntoUnitTRef ) (* In case any Message*. *) 
     ; VarArray_Int_ExpImpProxy . ForAllTouchedInRange
-        ( LExpImpMap , Do := VisitProxy ) 
-    ; AtuImpUnitNoSet := NIL 
+        ( LExpImpMap , Do := VisitProxy )
+    ; IF IntoUnitTRef . UttHasImportedErrors
+      THEN
+        FM3Messages . InfoArr
+          ( ARRAY OF REFANY
+              { "Not compiling \""
+              , AtuIntoUnitRef ^ . UntSrcFileSimpleName  
+              , "\", " 
+              , FM3Messages . NLIndent2 
+              , "because a transitively exported or imported interface "
+                & "has errors."
+              }
+          , IntoReqPosition 
+          ) 
+      END (*IF*) 
+    ; AtuImpUnitNoSet := NIL
+    ; EVAL FM3Units . PopUnitT ( ) 
     END AcquireTransUnits
 
 ; PROCEDURE EnsureBuildDirExists
@@ -1080,7 +1130,7 @@ MODULE  FM3Compile
     ; WriteSemFile ( UnitTRef ) 
     ; EVAL FM3Units . PopUnitT ( ) 
     ; FM3Messages . SetUnitLog ( UnitTRef ^ . UttLogWrT )
-      (* of the previous, now current unit. *) 
+      (* bsck to the previous, now current unit. *) 
     ; FM3Units . CacheTopUnitValues ( ) 
     ; UnitTRef . UttState := Ust . UsCompiled
     END CompileUnit
@@ -1190,7 +1240,7 @@ MODULE  FM3Compile
             ELSE (* Not forced & there is an up-to-date sem file.  Load it. *)
               EVAL ReadSemFileRemainder
                 ( UnitTRef , LPickleRd , ReqPosition , ReqKind )
-            ; AcquireTransUnits ( UnitTRef ) 
+            ; AcquireTransUnits ( UnitTRef , ReqPosition ) 
             ; UnitTRef ^ . UttState := Ust . UsLoaded
             END (*IF*)
           ELSE (* No source file. *)
@@ -1200,7 +1250,7 @@ MODULE  FM3Compile
                  *)
               EVAL ReadSemFileRemainder
                 ( UnitTRef , LPickleRd , ReqPosition , ReqKind )
-            ; AcquireTransUnits ( UnitTRef ) 
+            ; AcquireTransUnits ( UnitTRef , ReqPosition ) 
             ; UnitTRef ^ . UttState := Ust . UsLoaded
             ELSE (* Nothing in compile package. *)
               IF ReqKind = Urkt . UrkCL
@@ -1238,7 +1288,7 @@ MODULE  FM3Compile
                          )
                 ; EVAL ReadSemFileRemainder 
                     ( UnitTRef , LPickleRd , ReqPosition , ReqKind )
-                ; AcquireTransUnits ( UnitTRef ) 
+                ; AcquireTransUnits ( UnitTRef , ReqPosition ) 
                 ; UnitTRef ^ . UttState := Ust . UsLoaded
                 ELSE (* Nothing found. *) 
                   FM3Messages . FM3LogArr
