@@ -47,15 +47,6 @@ INTERFACE FM3ExpImp
   (* Check that NewImportAtom does not duplicate one already [ex|im]ported. *)
   (* Emit error return FALSE, if failure. *) 
 
-; PROCEDURE ImportDeclByNo
-    ( FromUnitTRef : FM3Units . UnitTRefTyp
-    ; FromUnitDeclNo : FM3Globals . DeclNoTyp
-    ; Position : FM3Base . tPosition
-    ; ReqKind : FM3Base . UnitReqKindTyp  
-    )
-  : BOOLEAN (* Success. *)
-  (* PRE: FromUnitDeclNo leads to a DeclRef in FromUnitRef^. *)
-
 ; PROCEDURE ImportDeclByIdent
     ( FromUnitTRef : FM3Units . UnitTRefTyp
     ; READONLY IdScanAttribute : FM3Scanner . tScanAttribute

@@ -9,6 +9,7 @@
 MODULE FM3Units
 
 ; IMPORT Text
+; IMPORT Time
 ; IMPORT Fmt 
 
 ; IMPORT IntSets 
@@ -17,7 +18,8 @@ MODULE FM3Units
 ; IMPORT FM3Atom_OAChars 
 ; IMPORT FM3Atom_OAWideChars 
 ; IMPORT FM3Atom_Text  
-; IMPORT FM3Base 
+; IMPORT FM3Base
+; IMPORT FM3CLOptions 
 ; IMPORT FM3Decls
 ; IMPORT FM3Exprs 
 ; IMPORT FM3Units
@@ -63,7 +65,54 @@ MODULE FM3Units
       | Ukt . UkGenModule => RETURN "2.5.5"
       | Ukt . UkInstModule => RETURN "2.5.5"
       END (*CASE*) 
-    END UnitKindSectionNo  
+    END UnitKindSectionNo
+
+; VAR GNullUnit := FALSE 
+
+(*EXPORTED*)
+; PROCEDURE MakeUnitFieldsNull ( UnitRef : FM3Units .UnitRefTyp )
+(* This is for finding what is causing pickling to crash the GC. *) 
+
+  = BEGIN (*MakeUnitFieldsNull*)
+      IF NOT GNullUnit THEN RETURN END (*IF*)
+
+    ; UnitRef ^ . UntSrcFileSimpleName := NIL 
+    ; UnitRef ^ . UntSrcFilePath := NIL
+    ; UnitRef ^ . UntSrcFileTime := FIRST ( Time . T ) 
+    ; UnitRef ^ . UntUnitFileSimpleName := NIL
+    ; UnitRef ^ . UntUnitIdent := NIL 
+    ; UnitRef ^ . UntUnitIdentPos := FM3Base . PositionNull 
+    ; UnitRef ^ . UntBuildDirPath := NIL 
+    ; UnitRef ^ . UntSrcTime := FIRST ( Time . T ) 
+    ; UnitRef ^ . UntPassNosDisAsmed := FM3CLOptions . PassNoSetEmpty  
+    ; UnitRef ^ . UntPassNosDumped := FM3CLOptions . PassNoSetEmpty
+    ; UnitRef ^ . UntIdentAtomDict := NIL
+    ; UnitRef ^ . UntNumLitAtomDict := NIL
+    ; UnitRef ^ . UntCharsLitAtomDict := NIL
+    ; UnitRef ^ . UntWCharsLitAtomDict := NIL
+    ; UnitRef ^ . UntDeclMap := NIL
+    ; UnitRef ^ . UntExprMap := NIL
+    ; UnitRef ^ . UntScopeMap := NIL
+    ; UnitRef ^ . UntExpImpIdSet := NIL 
+    ; UnitRef ^ . UntExpImpMap := NIL
+    ; UnitRef ^ . UntExpImpRefSetxxx := NIL 
+    ; UnitRef ^ . UntScopeRef := NIL  
+    ; UnitRef ^ . UntHash := FM3Base . HashNull 
+    ; UnitRef ^ . UntScanResult := - 1  
+    ; UnitRef ^ . UntParseResult := 0
+    ; UnitRef ^ . UntPass2Result := - 1
+    ; UnitRef ^ . UntPass3Result := - 1
+    ; UnitRef ^ . UntInfoCt := 0  
+    ; UnitRef ^ . UntWarningCt := 0   
+    ; UnitRef ^ . UntCodeErrorCt := 0
+    ; UnitRef ^ . UntNextDeclNo := 1 
+    ; UnitRef ^ . UntFirstTrueDeclNo := 1 
+    ; UnitRef ^ . UntStdTok := FM3Base . TokNull
+    ; UnitRef ^ . UntKind := FM3Units . UnitKindTyp . UkNull 
+    ; UnitRef ^ . UntUnsafe := FALSE  
+    ; UnitRef ^ . UntHasStdUnitPragma := FALSE 
+    ; UnitRef ^ . UntNextDeclNo := 0
+    END MakeUnitFieldsNull
 
 ; PROCEDURE NewUnitTMap
     ( InitUnitCt : FM3Globals . UnitNoTyp ) : VarArray_Int_Refany . T
@@ -134,6 +183,8 @@ MODULE FM3Units
       | UnitStateTyp . UsNew => RETURN "UsNew" 
       | UnitStateTyp . UsNotFound => RETURN "UsNotFound" 
       | UnitStateTyp . UsNotLoadable => RETURN "UsNotLoadable" 
+      | UnitStateTyp . UsNotReadable => RETURN "UsNotReadable" 
+      | UnitStateTyp . UsHeadRead => RETURN "UsHeadRead" 
       | UnitStateTyp . UsLoaded => RETURN "UsLoaded" 
       | UnitStateTyp . UsCompiled => RETURN "UsCompiled" 
       END (*CASE*)   

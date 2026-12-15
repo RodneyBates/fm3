@@ -694,7 +694,7 @@ RULE
 
    ImportList : ImportList Import .
      
-   (* ASImport, including plain IMPORT *) 
+   (* Import AS, including plain IMPORT *) 
    Import : StkRwIMPORT ImportItemPlusList StkSemicolon .
      
    ImportItemPlusList : ImportItem .

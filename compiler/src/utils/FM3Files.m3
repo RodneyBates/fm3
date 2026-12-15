@@ -133,7 +133,9 @@ MODULE FM3Files
           := Pathname . Join ( LAbsSearchDir , FileSimpleName , NIL ) 
       ; TRY ResultFileT := FS . OpenFileReadonly (*M3If79*) ( LFullFilePath )
         EXCEPT OSError . E ( <* UNUSED *> EMsg )
-        =>  ResultFileT := NIL 
+        =>
+(* CHECK: Assuming w/o documentation that FS leaves nothing needing closing. *) 
+            ResultFileT := NIL 
         END (*EXCEPT*)
       ; IF ResultFileT = NIL 
         THEN INC ( LDirSs )

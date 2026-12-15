@@ -77,6 +77,7 @@ MODULE FM3ExpImp
 (* TODO ^ Use this to avoid repeat work and messages.
           And Maybe just set not usable.
 *) 
+        ; LUnitTRef ^ . UttHasExpImpErrors := TRUE  
         ; LUnitTRef := LNextUnitTRef 
         END (*IF*) 
       END (*LOOP*) 
@@ -122,7 +123,7 @@ MODULE FM3ExpImp
 
     ; LImportingUnitTRef := FM3Units . UnitTStackTopRef 
     ; LImportingUnitTRef ^ . UttImportsUnitTRef := LIntfUnitTRef 
-      (* ^To detect cyclic imports. *)
+      (* ^To detect and report cyclic imports. *)
     ; LIntfUnitTRef ^ . Utt1stReqPosition := ReqPosition 
     ; LIntfUnitTRef ^ . Utt1stReqKind := ReqKind 
     ; LImportingUnitTRef ^ . UttState := Ust . UsImporting
@@ -144,36 +145,34 @@ MODULE FM3ExpImp
   (* Check that NewIdentAtom does not duplicate one previously [ex|im]ported. *)
   (* Emit error return FALSE, if failure. *) 
 
-  = VAR LPrevExpImpUnitTRef : FM3Units . UnitTRefTyp
-  ; VAR LPrevExpImpUnitRef : FM3Units . UnitRefTyp
-  ; VAR LPrevDeclRef : FM3Decls . DeclRefTyp
+  = VAR LExistingExpImpUnitTRef : FM3Units . UnitTRefTyp
+  ; VAR LExistingExpImpUnitRef : FM3Units . UnitRefTyp
+  ; VAR LExistingDeclRef : FM3Decls . DeclRefTyp
   ; VAR LIdentChars : FM3Atom_OAChars . KeyTyp
-  ; VAR LPrevExpImpProxy : FM3ExpImpProxy . T
-  ; VAR LPrevDeclPosition : FM3Base . tPosition
+  ; VAR LExistingExpImpProxy : FM3ExpImpProxy . T
+  ; VAR LExistingDeclPosition : FM3Base . tPosition
 
   ; <*FATAL Thread . Alerted *>
     BEGIN (*VerifyNotDuplicateExpImp*)
       IF NOT IntSets . IsElement
                ( NewIdentAtom , IntoUnitRef ^ . UntExpImpIdSet )
       THEN RETURN TRUE
-      END (*IF*) 
-    ; LPrevExpImpProxy
+      END (*IF*)
+(* TODO: Make LExistingExpImpProxy a WITH *) 
+    ; LExistingExpImpProxy
         := VarArray_Int_ExpImpProxy . Fetch
              ( IntoUnitRef ^ . UntExpImpMap , NewIdentAtom )
-    ; IF LPrevExpImpProxy . EipUnitNo = FM3Globals . UnitNoNull
-      THEN RETURN TRUE
-      END (*IF*) 
-    ; LPrevExpImpUnitTRef (* Implicit NARROW. *) 
-        := VarArray_Int_Refany . Fetch
-             ( FM3Units . UnitTMap
-             , LPrevExpImpProxy . EipUnitNo 
-             )
-    ; LPrevExpImpUnitRef := LPrevExpImpUnitTRef ^ . UttUnitRef 
-    ; IF NOT ( LPrevExpImpUnitTRef ^ . UttState IN FM3Units . UnitStateSetUsable ) 
-      THEN RETURN TRUE
+    ; IF LExistingExpImpProxy . EipUnitNo = FM3Globals . UnitNoNull
+      THEN
+(*CHECK: How does this happen? *) 
+        RETURN TRUE
       END (*IF*)
-      
-    (* There is a previous same-named [ex|im]port and it's usable. *) 
+
+    (* NewIdentAtom duplicates a preexisting [ex|im]port. *) 
+    ; LExistingExpImpUnitTRef (* Implicit NARROW. *) 
+        := VarArray_Int_Refany . Fetch
+             ( FM3Units . UnitTMap , LExistingExpImpProxy . EipUnitNo )
+    ; LExistingExpImpUnitRef := LExistingExpImpUnitTRef ^ . UttUnitRef 
     ; IF NOT FM3Atom_OAChars . Key 
                ( IntoUnitRef ^ . UntIdentAtomDict
                , NewIdentAtom
@@ -181,17 +180,17 @@ MODULE FM3ExpImp
                )
       THEN LIdentChars := NIL
       END (*IF*)
-    ; IF LPrevExpImpProxy . EipDeclNo = FM3Globals . DeclNoNull
-      THEN LPrevDeclPosition := LPrevExpImpUnitRef ^ . UntUnitIdentPos 
+    ; IF LExistingExpImpProxy . EipDeclNo = FM3Globals . DeclNoNull
+      THEN LExistingDeclPosition := LExistingExpImpUnitRef ^ . UntUnitIdentPos 
       ELSE
-        LPrevDeclRef (*Implied NARROW*) 
+        LExistingDeclRef (*Implied NARROW*) 
           := VarArray_Int_Refany . Fetch
-               ( LPrevExpImpUnitRef ^ . UntDeclMap
-               , LPrevExpImpProxy . EipDeclNo
+               ( LExistingExpImpUnitRef ^ . UntDeclMap
+               , LExistingExpImpProxy . EipDeclNo
                )
-      ; IF LPrevDeclRef = NIL (* Shouldn't happen. *) 
-        THEN LPrevDeclPosition := FM3Base . tPosition { 0 , 0 }  
-        ELSE LPrevDeclPosition := LPrevDeclRef . DclPos
+      ; IF LExistingDeclRef = NIL (* Shouldn't happen. *) 
+        THEN LExistingDeclPosition := FM3Base . tPosition { 0 , 0 }  
+        ELSE LExistingDeclPosition := LExistingDeclRef . DclPos
         END (*IF*)
       END (*IF*)
     ; FM3Messages . ErrorArr
@@ -202,13 +201,13 @@ MODULE FM3ExpImp
             , LIdentChars
             , "\", previously introduced at "
             , FM3Utils . PositionImage
-                ( LPrevExpImpProxy . EipImportingUnitPosition )
+                ( LExistingExpImpProxy . EipImportingUnitPosition )
             ,"," 
             , FM3Messages . NLIndent
             , "  original declaration at "
-            , LPrevExpImpUnitRef ^ . UntSrcFileSimpleName 
+            , LExistingExpImpUnitRef ^ . UntSrcFileSimpleName 
             , ":" 
-            , FM3Utils . PositionImage ( LPrevDeclPosition ) 
+            , FM3Utils . PositionImage ( LExistingDeclPosition ) 
             , ", (2.5.1)"
             } 
         , ImportPosition 
@@ -240,21 +239,23 @@ MODULE FM3ExpImp
   : BOOLEAN (* Success. *)
   (* PRE: FromUnitDeclNo leads to a DeclRef in FromUnitRef^. *)
 
-  = VAR LFromUnitDeclRef : FM3Decls . DeclRefTyp
+  = VAR LFromUnitRef : FM3Units . UnitRefTyp
+  ; VAR LFromUnitDeclRef : FM3Decls . DeclRefTyp
   ; VAR LIntoUnitRef : FM3Units . UnitRefTyp
   ; VAR LIntoIdentAtom : FM3Base . AtomTyp  
   ; VAR LProxy : FM3ExpImpProxy . T 
 
-  ; BEGIN (*ImportDeclByNo*) 
-      LFromUnitDeclRef (* Implicit NARROW. *) 
+  ; BEGIN (*ImportDeclByNo*)
+      LFromUnitRef := FromUnitTRef . UttUnitRef 
+    ; LFromUnitDeclRef (* Implicit NARROW. *) 
         := VarArray_Int_Refany . Fetch
-             ( FromUnitTRef ^ . UttUnitRef ^ . UntDeclMap , FromUnitDeclNo )  
+             ( LFromUnitRef ^ . UntDeclMap , FromUnitDeclNo )  
     ; <* ASSERT LFromUnitDeclRef # NIL *>
       LIntoUnitRef := FM3Units . UnitTStackTopRef ^ . UttUnitRef 
     ; LIntoIdentAtom
         := FM3Compile . ConvertAndCreateIdentAtom
              ( LFromUnitDeclRef ^ . DclIdAtom
-             , FromUnitTRef ^ . UttUnitRef
+             , LFromUnitRef 
              , LIntoUnitRef
              )
 (*CHECK: Can we get the hash of the chars? *) 
@@ -272,6 +273,8 @@ MODULE FM3ExpImp
       ; LProxy . EipDeclNo  := FromUnitDeclNo
       ; LProxy . EipImportingUnitNo
           := FM3Units . UnitTStackTopRef ^ . UttSelfUnitNo 
+      ; LProxy . EipHash := LFromUnitRef ^ . UntHash 
+      ; LProxy . EipUnitNameAtom := FromUnitTRef ^ . UttUnitNameAtom 
       ; LProxy . EipImportingUnitPosition := ExpImpPosition
       ; LProxy . EipReqKind := ReqKind 
       ; InsertExpImp ( LIntoUnitRef , LIntoIdentAtom , LProxy ) 
@@ -367,7 +370,9 @@ MODULE FM3ExpImp
       ; LProxy . EipUnitNo := FM3Globals . UnitNoNull
       (* ^Makes it present but not useable. *) 
       ; LProxy . EipImportingUnitNo := LIntoUnitTRef ^ . UttSelfUnitNo  
-      ; LProxy . EipDeclNo := FM3Globals . DeclNoNull 
+      ; LProxy . EipDeclNo := FM3Globals . DeclNoNull
+      ; LProxy . EipHash := LFromUnitRef ^ . UntHash 
+      ; LProxy . EipUnitNameAtom := FromUnitTRef ^ . UttUnitNameAtom 
       ; LProxy . EipImportingUnitPosition := IdScanAttribute . Position
       ; LProxy . EipReqKind := Urkt . UrkImport  
       ; InsertExpImp ( LIntoUnitRef , LIntoIdentAtom , LProxy ) 
@@ -391,7 +396,7 @@ MODULE FM3ExpImp
     )
 
   = VAR LIntoUnitRef : FM3Units . UnitRefTyp
-  ; VAR LIntfUnitTRef : FM3Units . UnitTRefTyp
+  ; VAR LFromUnitTRef : FM3Units . UnitTRefTyp
   ; VAR LASIdentAtom : FM3Base . AtomTyp
   
   ; PROCEDURE AssignProxy
@@ -399,24 +404,27 @@ MODULE FM3ExpImp
 
     = BEGIN
         Elem . EipUnitFileName
-          := Pathname . Last ( LIntfUnitTRef . UttSrcFilePath ) 
-      ; Elem . EipUnitNo := LIntfUnitTRef . UttSelfUnitNo
+          := Pathname . Last ( LFromUnitTRef . UttSrcFilePath ) 
+      ; Elem . EipUnitNo := LFromUnitTRef . UttSelfUnitNo
       ; Elem . EipDeclNo := FM3Globals . DeclNoNull
       ; Elem . EipImportingUnitNo
           := FM3Units . UnitTStackTopRef ^ . UttSelfUnitNo
+      ; Elem . EipHash := LFromUnitTRef ^ . UttUnitRef ^ . UntHash
+      ; Elem . EipUnitNameAtom := LFromUnitTRef ^ . UttUnitNameAtom
       ; Elem . EipImportingUnitPosition := ASScanAttr . Position
       ; Elem . EipReqKind := Urkt . UrkImport 
+      ; InsertExpImp ( LIntoUnitRef , LASIdentAtom , Elem ) 
       END AssignProxy
  
   ; BEGIN (*ImportAS*)
       LIntoUnitRef := FM3Units . UnitTStackTopRef ^ . UttUnitRef 
-    ; LIntfUnitTRef
+    ; LFromUnitTRef
         := GetInterface
              ( IntfScanAttr . SaChars
              , IntfScanAttr . Position
              , Urkt . UrkExport 
              )
-    ; IF LIntfUnitTRef = NIL THEN RETURN END (*IF*) 
+    ; IF LFromUnitTRef = NIL THEN RETURN END (*IF*) 
     ; LASIdentAtom
         := FM3Atom_OAChars . MakeAtom
              ( LIntoUnitRef ^ . UntIdentAtomDict

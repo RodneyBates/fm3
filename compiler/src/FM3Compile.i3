@@ -10,15 +10,8 @@ INTERFACE FM3Compile
 
 (* Overall build and compilation process. *)
 
-; IMPORT File 
-; IMPORT Pickle2 AS Pickle 
-; IMPORT Time 
-
-; IMPORT FM3Atom_OAChars
 ; IMPORT FM3Base 
-; IMPORT FM3Scopes 
 ; IMPORT FM3Units
-; IMPORT FM3Utils
 ; IMPORT RdBackFile
 
 ; PROCEDURE GetUnitTRefOfFileName ( SrcFilePath : TEXT )

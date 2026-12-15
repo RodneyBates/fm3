@@ -392,7 +392,9 @@ INTERFACE FM3Exprs
         appendDump ( )  
       ; resolve ( ExprKind : ExprKindTyp ) : ExprStateTyp (* final. *)
 *) 
-      END
+      END (*ExprRecTyp*) 
+
+; VAR (* So debugger can see it.*) ExprRecTypSize := BYTESIZE ( ExprRecTyp ) 
 
 (* Expression operations: *)
 (* Either a constant expression or one whose type is of interest. *) 

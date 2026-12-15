@@ -9,7 +9,8 @@
 INTERFACE FM3ExpImpProxy
 (* For instantiating. *)
 (* A way to refer to a declaration [ex|im]ported from a remote unit.
-   Its contents are necessarily transient.
+   Its contents are permanent, except of EipUnitN0, which changes upon
+   reload of the compled remote unit. .
 *) 
 
 ; IMPORT FM3Base
@@ -19,14 +20,15 @@ INTERFACE FM3ExpImpProxy
 
 ; TYPE T
     = RECORD
-        EipUnitFileName := "" (* The remote unit. *)
+        EipUnitFileName : TEXT := "" (* The remote unit [ex|im]ported. *)
       ; EipHash : FM3Base . HashTyp := FM3Base . HashNull
         (* Of the version of the Remote interface this proxy imports from. *) 
       ; EipUnitNo := FM3Globals . UnitNoNull
-          (* Current unit's No of the remote unit. *) 
+          (* Current compilation's UnitNo of the remote unit. *) 
       ; EipDeclNo := FM3Globals . DeclNoNull(* In the remote unit. *)
         (* DeclNoNull, if this is a reference to the unit itself. *)
       ; EipImportingUnitNo := FM3Globals . UnitNoNull
+      ; EipUnitNameAtom : FM3Base . AtomTyp 
       ; EipImportingUnitPosition := FM3Base . PositionNull
         (* ^Of the EXPORTS or IMPORT ident that brought the decl in to
            the unit containing this proxy record.  Its position in the remote

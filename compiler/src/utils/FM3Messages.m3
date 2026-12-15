@@ -351,7 +351,7 @@ MODULE FM3Messages
       IF Ct = 0 THEN RETURN END (*IF*) 
     ; LUnitRef := FM3Units . UnitTStackTopRef ^ . UttUnitRef 
     ; IF LUnitRef = NIL THEN RETURN END (*IF*) 
-    ; INC ( LUnitRef ^ . UntErrorCt , Ct ) 
+    ; INC ( LUnitRef ^ . UntCodeErrorCt , Ct ) 
     END CountUnitErrors
 
 (*EXPORTED*)

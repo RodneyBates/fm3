@@ -59,9 +59,24 @@ MODULE  FM3Compile
 ; TYPE Urkt = FM3Base . UnitReqKindTyp
 ; TYPE Ust = FM3Units . UnitStateTyp
 
+; PROCEDURE UnitAtomImage ( Atom : FM3Base . AtomTyp ) : TEXT 
+
+  = VAR LResult : TEXT 
+
+  ; BEGIN (*UnitAtomImage*)
+      IF NOT FM3Atom_Text . Key
+               ( FM3Units . UnitsAtomDict , Atom , (*OUT*) LResult )
+      THEN LResult := ""
+      END
+    ; RETURN LResult 
+    END UnitAtomImage
+    
 (*EXPORTED.*)
 ; PROCEDURE GetUnitTRefOfFileName ( SrcFilePath : TEXT )
   : FM3Units . UnitTRefTyp
+  (* If it doesn't already exist, allocate the UnitTTyp, set UttState := UstNew,
+     and just enough fields to serve as a handle for the unit. 
+  *) 
   (* POST: Result, if # NIL, references a UnitTTyp that is found in
            FM3Units . UnitTMap, whose source file simple name atom occurs in
            FM3Units . UnitsAtomDict, and has field UttSrcFilePath set.
@@ -73,7 +88,7 @@ MODULE  FM3Compile
   ; VAR LUnitTRef : FM3Units . UnitTRefTyp
   ; VAR LUnitNameAtom : FM3Base . AtomTyp 
 
-  ; BEGIN
+  ; BEGIN (* GetUnitTRefOfFileName *) 
       IF SrcFilePath = NIL THEN RETURN NIL END (*IF*) 
     ; LSimpleName := Pathname . Last ( SrcFilePath )
     ; IF LSimpleName = NIL OR Text . Length ( LSimpleName ) <= 0
@@ -87,11 +102,12 @@ MODULE  FM3Compile
              )
     ; LUnitTRef 
         := VarArray_Int_Refany . Fetch ( FM3Units . UnitTMap , LUnitNameAtom )
-      (* ^Implied NARROW *)
+     (* ^Implied NARROW *)
     ; IF LUnitTRef = NIL
       THEN
         LUnitTRef := FM3Units . NewUnitTRef ( )
       ; LUnitTRef ^ . UttSrcFilePath := SrcFilePath 
+      ; LUnitTRef ^ . UttUnitNameAtom := LUnitNameAtom  
       ; LUnitTRef ^ . UttState := Ust . UsNew 
       ; LUnitTRef ^ . UttImportsUnitTRef := NIL 
       ; VarArray_Int_Refany . Assign
@@ -116,7 +132,7 @@ MODULE  FM3Compile
 ; VAR GExpImpPkgListIsShown := FALSE 
 
 ; PROCEDURE ExpImpPkgListImageOnce ( ) : TEXT
-  (* Once per main program execution. *)  
+  (* Once per compiler execution.  Otherwise "" *)  
 
   = BEGIN
       IF GExpImpPkgListIsShown THEN RETURN "" END (*IF*) 
@@ -635,49 +651,6 @@ MODULE  FM3Compile
 
 ; VAR GNullUnit := TRUE
 
-; PROCEDURE MakeUnitFieldsNull ( UnitRef : FM3Units .UnitRefTyp )
-(* This is for finding what is causing pickling to crash the GC. *) 
-
-  = BEGIN (*MakeUnitFieldsNull*)
-      IF NOT GNullUnit THEN RETURN END (*IF*)
-
-    ; UnitRef ^ . UntSrcFileSimpleName := NIL 
-    ; UnitRef ^ . UntSrcFilePath := NIL
-    ; UnitRef ^ . UntSrcFileTime := FIRST ( Time . T ) 
-    ; UnitRef ^ . UntUnitFileSimpleName := NIL
-    ; UnitRef ^ . UntUnitIdent := NIL 
-    ; UnitRef ^ . UntUnitIdentPos := FM3Base . PositionNull 
-    ; UnitRef ^ . UntBuildDirPath := NIL 
-    ; UnitRef ^ . UntSrcTime := FIRST ( Time . T ) 
-    ; UnitRef ^ . UntPassNosDisAsmed := FM3CLOptions . PassNoSetEmpty  
-    ; UnitRef ^ . UntPassNosDumped := FM3CLOptions . PassNoSetEmpty
-    ; UnitRef ^ . UntIdentAtomDict := NIL
-    ; UnitRef ^ . UntNumLitAtomDict := NIL
-    ; UnitRef ^ . UntCharsLitAtomDict := NIL
-    ; UnitRef ^ . UntWCharsLitAtomDict := NIL
-    ; UnitRef ^ . UntDeclMap := NIL
-    ; UnitRef ^ . UntExprMap := NIL
-    ; UnitRef ^ . UntScopeMap := NIL
-    ; UnitRef ^ . UntExpImpIdSet := NIL 
-    ; UnitRef ^ . UntExpImpMap := NIL
-    ; UnitRef ^ . UntExpImpRefSetxxx := NIL 
-    ; UnitRef ^ . UntScopeRef := NIL  
-    ; UnitRef ^ . UntHash := FM3Base . HashNull 
-    ; UnitRef ^ . UntScanResult := - 1  
-    ; UnitRef ^ . UntParseResult := 0
-    ; UnitRef ^ . UntPass2Result := - 1
-    ; UnitRef ^ . UntPass3Result := - 1
-    ; UnitRef ^ . UntInfoCt := 0  
-    ; UnitRef ^ . UntWarningCt := 0   
-    ; UnitRef ^ . UntErrorCt := 0
-    ; UnitRef ^ . UntFirstTrueDeclNo := 1 
-    ; UnitRef ^ . UntStdTok := FM3Base . TokNull
-    ; UnitRef ^ . UntKind := FM3Units . UnitKindTyp . UkNull 
-    ; UnitRef ^ . UntUnsafe := FALSE  
-    ; UnitRef ^ . UntHasStdUnitPragma := FALSE 
-    ; UnitRef ^ . UntNextDeclNo := 0
-    END MakeUnitFieldsNull
-
 (*EXPORTED.*)
 ; PROCEDURE WriteSemFile ( UnitTRef : FM3Units . UnitTRefTyp )
   (* Create or overlay. *) 
@@ -715,7 +688,7 @@ MODULE  FM3Compile
     ; PickleStubs . OutWord ( LPickleWriter , LUnitRef ^ . UntHash ) 
     ; PickleStubs . OutLongreal ( LPickleWriter , LUnitRef . UntSrcTime ) 
 
-(* testing: ; MakeUnitFieldsNull ( LUnitRef ) *)
+(* testing: ; FM3Units . MakeUnitFieldsNull ( LUnitRef ) *)
 
     ; IF FM3Files . FileSuffix ( UnitTRef . UttSrcFilePath ) = Sfx . Sfxi3
       THEN LPickle := LUnitRef 
@@ -750,240 +723,148 @@ MODULE  FM3Compile
           , Position 
           )
       END EmitSemFailureMsg
-      
- ; PROCEDURE ReadSemHeadInfo
-    ( UnitTRef : FM3Units . UnitTRefTyp
-    ; SemFileT : File . T 
-    ; ReqPosition : FM3Base . tPosition
-    ; ReqKind : FM3Base . UnitReqKindTyp
-    ; VAR (*OUT*) PickleRd : Pickle . Reader 
-    ; VAR (*OUT*) Hash : FM3Utils . HashTyp
-    ; VAR (*OUT*) Time : Time . T
-    )
-  : BOOLEAN (* Success.*) 
-  (* PRE: SemFileT is open for read. *)
-  (* Get started reading the few things at the front of the
-     sem file, but leave the UnitTyp pickle for later.
-  *) 
-  
-  = VAR LFileRdT : FileRd .T
-  ; VAR LKind : FM3SharedGlobals . FileKindTyp
-  ; VAR LVersion : FM3SharedGlobals . FileVersionTyp 
-  ; VAR LPrefixIsOK : BOOLEAN
 
-  ; BEGIN (*ReadSemHeadInfo*)
-      LFileRdT := NEW ( FileRd . T ) 
-    ; TRY EVAL LFileRdT . init ( SemFileT )
-(* TODO: Close SemFileT and LfileRdT. *) 
-      EXCEPT ELSE
-        EmitSemFailureMsg
-          ( Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
-          , "FileRd.Init"
-          , ReqPosition
-          , ReqKind 
-          ) 
-      ; UnitTRef ^ . UttState := Ust . UsNotLoadable 
-      ; RETURN FALSE 
-      END (*EXCEPT*)
-      
-    ; PickleRd := NEW ( Pickle . Reader , rd := LFileRdT )  
-    ; FM3SharedUtils . ReadPrefixR
-        ( LFileRdT
-        , (*OUT*) LKind  
-        , (*OUT*) LVersion 
-        , (*OUT*) LPrefixIsOK 
-        )
-    ; TRY
-        FM3SharedUtils .CheckPrefix
-         ( LPrefixIsOK
-         , ActualFileKind := LKind
-         , ExpectedFileKind := FM3SharedGlobals . FM3FileKindSem
-         , ActualFileVersion := LVersion
-         , ExpectedFileVersion := FM3SharedGlobals . FM3FileVersion0
-         , FileTag := "Compiled ." & FM3Globals . SemFileSuffix & " file " 
-         , FileName := Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
-         )
-      EXCEPT FM3SharedUtils . FatalError
-      =>  UnitTRef ^ . UttState := Ust . UsNotLoadable 
-      ;   RETURN FALSE 
-      END (*EXCEPT*)
-
-    (* sem file hash and src file time are copies brought out front so a
-       sem file's relevence can be checked w/o unpickling the whole thing.
-    *)
-    ; Hash := PickleStubs . InWord ( PickleRd )
-    ; Time := PickleStubs . InLongreal ( PickleRd )
-    ; RETURN TRUE 
-    END ReadSemHeadInfo
-
-; PROCEDURE ReadSemFileRemainder
-    ( UnitTRef : FM3Units . UnitTRefTyp
-    ; PickleRd : Pickle . Reader 
-    ; ReqPosition : FM3Base . tPosition
-    ; ReqKind : FM3Base . UnitReqKindTyp 
-    )
-  : BOOLEAN (* Success. *)
-  (*PRE: ReadSemHeadInfo has happened successfully, thus PickleRd is open. *)
-  (* Read the UnitTyp pickle and connect it to the UnitTTyp. *) 
-
-  = VAR LRefany : REFANY
-  ; VAR LResult : BOOLEAN 
-
-  ; BEGIN (*ReadSemFileRemainder*)
-      TRY LRefany := PickleRd . read ( ) 
-      EXCEPT ELSE
-        EmitSemFailureMsg
-          ( Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
-          , "unpickling"
-          , ReqPosition
-          , ReqKind
-          )  
-      ; UnitTRef ^ . UttState := Ust . UsNotLoadable
-      ; LResult := FALSE 
-      END (*EXCEPT*) 
-    ; TYPECASE LRefany OF
-      | NULL
-      =>  EmitSemFailureMsg
-            ( Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
-            , "NIL pickle"
-            , ReqPosition
-            , ReqKind
-            )
-        ; UnitTRef ^ . UttState := Ust . UsNotLoadable 
-        ; LResult := FALSE 
-            
-      | FM3Units . UnitRefTyp ( TUnitRef )
-      =>  UnitTRef ^ . UttUnitRef := TUnitRef
-        ; UnitTRef ^ . UttState := Ust . UsLoaded
-        ; LResult := TRUE 
-      
-      ELSE
-        EmitSemFailureMsg
-          ( Pathname . Last ( UnitTRef ^ . UttSrcFilePath ) 
-          , "wrongly typed pickle"
-          , ReqPosition
-          , ReqKind 
-          )  
-      ; UnitTRef ^ . UttState := Ust . UsNotLoadable 
-      ; LResult := FALSE 
-      END (*TYPECASE*)
-    ; UnitTRef . UttState := Ust . UsCompiled
-    (* It appears one can just abandon PickleRd with no close actions. *) 
-    ; Rd . Close ( PickleRd . rd ) 
-    ; RETURN LResult  
-    END ReadSemFileRemainder
-
-; PROCEDURE AcquireTransUnits
+; PROCEDURE FixLoadedUnitExpImps
     ( IntoUnitTRef : FM3Units . UnitTRefTyp
     ; IntoReqPosition : FM3Base . tPosition
     )
-  (* "Trans" for transitively brought in. *) 
+  : BOOLEAN (* Success *)
+  (* This for when a precompiled interface has been loaded by an export or
+     import.  Its precompiled imports have a different unit no in this compile
+     run, so patch proxies' UnitNos.  Some could also be flawed.
+  *) 
 
-  = VAR AtuIntoUnitRef : FM3Units . UnitRefTyp
-  ; VAR AtuImpUnitNoSet : IntSets . T 
+  = VAR FluIntoUnitRef : FM3Units . UnitRefTyp
+  ; VAR FluImpUnitAtomSet : IntSets . T 
   
-  ; PROCEDURE VisitProxy
+  ; PROCEDURE FluVisitProxy
       ( <*UNUSED*> Ss : INTEGER
-      ; VAR (*READONLY*) Proxy : VarArray_Int_ExpImpProxy . ElemTyp  
+      ; VAR Proxy : VarArray_Int_ExpImpProxy . ElemTyp  
       )
+    (* PRE: IntoUnitTRef is on top of units stack. *)  
 
-    = VAR LProxyUnitTRef : FM3Units . UnitTRefTyp
+    = VAR LRemoteUnitTRef : FM3Units . UnitTRefTyp
     ; VAR LRemoteUnitRef : FM3Units . UnitRefTyp
     ; VAR LRemoteUnitHash : FM3Utils . HashTyp
-    ; VAR LProxyUnitNo : FM3Globals . UnitNoTyp
 
-    (* This is confusing.  "Into" refers to the (previously compiled) unit
-       doing the [ex|im]porting.  "Proxy" refers to the into-unit's view of
-       the [ex|im]ported unit, as it was when the into-unit was compiled
-       against it.  "Remote" refers to the version of the (previously compiled)
-       [ex|im]ported unit that has just been loaded. 
+    (* This is confusing.  "Into" refers to the just loaded, (previously
+       compiled) unit doing [ex|im]porting. "Remote" refers to a
+       (also previously compiled) unit that is being [ex|im]ported. "Proxy"
+       refers to the into-unit's view of the remote unit.  The proxy will
+       contain a now-obsolete UnitNo for the remote unit.  The file name
+       in the proxy will have to be used to locate the remote unit and
+       get its current UnitNo. 
     *) 
 
-    ; BEGIN (*VisitProxy*)
-        LProxyUnitTRef := GetUnitTRefOfFileName ( Proxy . EipUnitFileName )
-      ; LProxyUnitNo := LProxyUnitTRef . UttSelfUnitNo 
-      ; IF IntSets . IsElement ( LProxyUnitNo , AtuImpUnitNoSet )
-        THEN RETURN (* Already did this unit. *) 
-        END (*IF*) 
-      ; IF LProxyUnitTRef . UttHasImportedErrors 
-        THEN IntoUnitTRef . UttHasImportedErrors := TRUE
-        ELSIF LProxyUnitTRef . UttHasLocalErrors
-        THEN 
-          FM3Messages . ErrorArr
-            ( ARRAY OF REFANY
-                { FM3Units. UnitReqKindTag ( Proxy . EipReqKind )
-                , "ed, previously compiled unit \""
-                , Proxy . EipUnitFileName 
-                , "\" contains compile errors."
-                } 
-            , Proxy . EipImportingUnitPosition
-            , Ct := 0 (* Prevent flood of repeated transitive messages. *)
-            ) 
-        ; IntoUnitTRef . UttHasImportedErrors := TRUE
-        ELSE 
+    ; BEGIN (*FluVisitProxy*)
+        LRemoteUnitTRef := GetUnitTRefOfFileName ( Proxy . EipUnitFileName )
+        (*^ Same for any version or state of the import. *)
+      ; Proxy . EipUnitNo := LRemoteUnitTRef ^ . UttSelfUnitNo 
+      ; IF LRemoteUnitTRef . UttState = Ust . UsNew
+        THEN
+
+(* Fix this concerning sem or src file. *) 
           AcquireUnit
-            ( LProxyUnitTRef
+            ( LRemoteUnitTRef
             , Proxy . EipImportingUnitPosition
             , Proxy . EipReqKind
             )
-        ; LRemoteUnitRef := LProxyUnitTRef . UttUnitRef (* Current version. *)  
-        ; LRemoteUnitHash := LRemoteUnitRef ^ . UntHash
-        ; IF LRemoteUnitHash # FM3Utils . HashNull
-             AND Proxy . EipHash # FM3Utils . HashNull
-             AND LRemoteUnitHash # Proxy . EipHash
+        ; IF LRemoteUnitTRef . UttState = Ust . UsNotFound
           THEN
             FM3Messages . ErrorArr
               ( ARRAY OF REFANY
-                  { "Version of "
-                  , FM3Units. UnitReqKindTag ( Proxy . EipReqKind )
-                  , "ed, previously compiled unit \""
-                  , Proxy . EipUnitFileName 
-                  , "\" is incompatible."
-                  , FM3Messages . NLIndent2
-                  , "Expected hash = "
-                  , FM3Utils . HexImage ( Proxy . EipHash ) 
-                  , "; actual hash = " 
-                  , FM3Utils . HexImage ( LRemoteUnitHash ) 
+                  { FM3Units . UnitReqKindTag ( Proxy . EipReqKind )
+                  , "ed unit \""
+                  , UnitAtomImage ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
+                  , "\" is not found."
                   } 
               , Proxy . EipImportingUnitPosition
-              , Ct := 0 (* Prevent flood of transitive messages. *) 
-              ) 
-          ; IntoUnitTRef . UttHasImportedErrors := TRUE
-          ELSE (* No problems with [ex|im]ported precompiled nit. *) 
+              , Ct := 0 (* Not an internal error. *) 
+              )
+          ; IntoUnitTRef ^ . UttHasExpImpErrors := TRUE 
+          ELSE (* Found it. *)
+          
+          (* Does its version match? *) 
+            LRemoteUnitRef := LRemoteUnitTRef . UttUnitRef
+          ; LRemoteUnitHash := LRemoteUnitRef ^ . UntHash
+          ; IF LRemoteUnitHash # FM3Utils . HashNull
+               AND Proxy . EipHash # FM3Utils . HashNull
+               AND LRemoteUnitHash # Proxy . EipHash
+            THEN
+              FM3Messages . ErrorArr
+                ( ARRAY OF REFANY
+                    { "Version of "
+                    , FM3Units. UnitReqKindTag ( Proxy . EipReqKind )
+                    , "ed, previously compiled unit \""
+                    , UnitAtomImage ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
+                    , "\" is incompatible."
+                    , FM3Messages . NLIndent2
+                    , "Expected hash = "
+                    , FM3Utils . HexImage ( Proxy . EipHash ) 
+                    , "; actual hash = " 
+                    , FM3Utils . HexImage ( LRemoteUnitHash ) 
+                    } 
+                , Proxy . EipImportingUnitPosition
+                , Ct := 0 (* Not an internal error. *) 
+                )
+            ; IntoUnitTRef ^ . UttHasExpImpErrors := TRUE 
+            ; LRemoteUnitTRef . UttState := Ust . UsNotUsable 
+            ELSE (* It's the expected version.*)
+              IF LRemoteUnitTRef ^ . UttHasExpImpErrors
+                 OR LRemoteUnitRef ^ . UntCodeErrorCt > 0  
+              THEN
+                FM3Messages . ErrorArr
+                  ( ARRAY OF REFANY
+                      { FM3Units. UnitReqKindTag ( Proxy . EipReqKind )
+                      , "ed unit \""
+                      , UnitAtomImage ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
+                      , "\" has errors."
+                      } 
+                  , Proxy . EipImportingUnitPosition
+                  , Ct := 0 (* Not an internal error of IntoUnitTRef . *) 
+                  )
+              ; IntoUnitTRef ^ . UttHasExpImpErrors := TRUE
+              ; LRemoteUnitTRef . UttState := Ust . UsLoaded
+              ELSE (* This proxy is OK.*)
+                LRemoteUnitTRef . UttState := Ust . UsLoaded
+              END (*IF*) 
+            END (*IF*) 
           END (*IF*) 
         END (*IF*) 
-      ; AtuImpUnitNoSet := IntSets . Include ( AtuImpUnitNoSet , LProxyUnitNo )
-      END VisitProxy
+
+      END FluVisitProxy
 
   ; VAR LExpImpMap : VarArray_Int_ExpImpProxy . T 
 
-  ; BEGIN (*AcquireTransUnits*)
-      IF IntoUnitTRef = NIL THEN RETURN END (*IF*)
-    ; AtuIntoUnitRef := IntoUnitTRef ^ . UttUnitRef
-    ; IF AtuIntoUnitRef = NIL THEN RETURN END (*IF*)
-    ; LExpImpMap := AtuIntoUnitRef ^ . UntExpImpMap 
-    ; IF LExpImpMap = NIL THEN RETURN END (*IF*)
-    ; AtuImpUnitNoSet := IntSets . Empty ( )
+  ; BEGIN (*FixLoadedUnitExpImps*)
+      IF IntoUnitTRef = NIL THEN RETURN TRUE END (*IF*)
+    ; FluIntoUnitRef := IntoUnitTRef ^ . UttUnitRef
+    ; IF FluIntoUnitRef = NIL THEN RETURN TRUE END (*IF*)
+    ; LExpImpMap := FluIntoUnitRef ^ . UntExpImpMap 
+    ; IF LExpImpMap = NIL THEN RETURN TRUE END (*IF*)
+    ; FluImpUnitAtomSet := IntSets . Empty ( ) (* Units done. *) 
     ; FM3Units . PushUnitT ( IntoUnitTRef ) (* In case any Message*. *) 
     ; VarArray_Int_ExpImpProxy . ForAllTouchedInRange
-        ( LExpImpMap , Do := VisitProxy )
-    ; IF IntoUnitTRef . UttHasImportedErrors
+        ( LExpImpMap , Do := FluVisitProxy )
+    ; IF IntoUnitTRef . UttHasExpImpErrors
       THEN
-        FM3Messages . InfoArr
+        FM3Messages . ErrorArr
           ( ARRAY OF REFANY
-              { "Not compiling \""
-              , AtuIntoUnitRef ^ . UntSrcFileSimpleName  
+              { "Not loading \""
+              , FluIntoUnitRef ^ . UntSrcFileSimpleName  
               , "\", " 
               , FM3Messages . NLIndent2 
-              , "because a transitively exported or imported interface "
-                & "has errors."
+              , "because it exports or imports an interface with errors."
               }
-          , IntoReqPosition 
-          ) 
+          , IntoReqPosition
+          , Ct := 0 
+          )
+      ; RETURN FALSE 
       END (*IF*) 
-    ; AtuImpUnitNoSet := NIL
-    ; EVAL FM3Units . PopUnitT ( ) 
-    END AcquireTransUnits
+    ; FluImpUnitAtomSet := NIL
+    ; EVAL FM3Units . PopUnitT ( )
+    ; RETURN TRUE 
+    END FixLoadedUnitExpImps
 
 ; PROCEDURE EnsureBuildDirExists
     ( UnitTRef : FM3Units . UnitTRefTyp ; ReqPosition : FM3Base . tPosition )
@@ -995,7 +876,10 @@ MODULE  FM3Compile
       LBuildDirPath
         := Pathname . Join
              ( FM3CLOptions . PkgDirName , FM3Globals . BuildDirName , NIL )
-    ; TRY EXCEPT
+    ; TRY
+(* FIXME: something goes here. *) 
+
+      EXCEPT
       | OSError . E ( EAtoms ) 
       => IF EAtoms . tail = NIL
             AND EAtoms . head # NIL
@@ -1141,21 +1025,158 @@ MODULE  FM3Compile
     ; ReqPosition : FM3Base . tPosition
     ; ReqKind : FM3Base . UnitReqKindTyp 
     )
-  (* Load it, compile it, mark it something bad, whatever. *) 
+  (* Try 1) commpiled sem file in package directory.
+         2) Source file in package directory,
+         3) Compiled sem file in one of the [ex|im]port directories.
+  *) 
     
-  = VAR LSrcFileSimpleName : TEXT
+  = VAR AcqSemFileT : File . T 
+  ; VAR AcqFileRdT : FileRd .T
+  ; VAR AcqPickleRd : Pickle . Reader 
+  ; VAR AcqSemHash : FM3Utils . HashTyp 
+  ; VAR AcqSemTime : Time . T
+
+  (* Nested because it shares too many variables with AcquireUnit. *) 
+  ; PROCEDURE AcqFindAndOpenSemFile 
+      ( READONLY DirList : ARRAY OF TEXT
+      ; SemFileSimpleName : TEXT 
+      ; UnitTRef : FM3Units . UnitTRefTyp
+      )
+
+    (* PRE UnitTRef # NIL and UnitTRef ^ . UttState # UsNull. *)
+    (* POST: No message has been emitted.
+             IF UnitTRef ^ . UttState = UsHeadRead
+             THEN Success, and UttSemFileT, UttPickleRd, UttSemHash,
+                  and UttSemTime give results.
+             ELSE UttState tells what failed.  Above fields are meaningless.
+    *) 
+    
+    = VAR LSemPkgDirName : TEXT 
+    ; VAR LKind : FM3SharedGlobals . FileKindTyp
+    ; VAR LVersion : FM3SharedGlobals . FileVersionTyp 
+    ; VAR LPrefixIsOK : BOOLEAN
+
+    ; BEGIN (*AcqFindAndOpenSemFile*) 
+        AcqSemFileT := NIL 
+      ; IF NOT FM3Files . FindAndOpenRdFileT
+                 ( DirList 
+                 , FM3Globals . BuildDirName 
+                 , SemFileSimpleName
+                 , (*OUT*) LSemPkgDirName (* Not needed. *) 
+                 , (*OUT*) AcqSemFileT  
+                 )
+        THEN
+          AcqSemFileT := NIL (*GC?*) 
+        ; UnitTRef ^ . UttState := Ust . UsNotFound
+        END (*IF*)
+
+      ; AcqFileRdT := NEW ( FileRd . T ) 
+      ; TRY EVAL AcqFileRdT . init ( AcqSemFileT )
+        EXCEPT ELSE
+          Rd . Close ( AcqFileRdT )
+        ; AcqFileRdT := NIL (*GC?*) 
+        ; AcqSemFileT . close ( )
+        ; AcqSemFileT := NIL (*GC?*) 
+        ; UnitTRef ^ . UttState := Ust . UsNotLoadable
+        END (*EXCEPT*)
+
+      ; AcqPickleRd := NEW ( Pickle . Reader , rd := AcqFileRdT )  
+      ; FM3SharedUtils . ReadPrefixR
+          ( AcqFileRdT
+          , (*OUT*) LKind  
+          , (*OUT*) LVersion 
+          , (*OUT*) LPrefixIsOK 
+          )
+      ; TRY
+          FM3SharedUtils . CheckPrefix
+           ( LPrefixIsOK
+           , ActualFileKind := LKind
+           , ExpectedFileKind := FM3SharedGlobals . FM3FileKindSem
+           , ActualFileVersion := LVersion
+           , ExpectedFileVersion := FM3SharedGlobals . FM3FileVersion0
+           , FileTag := "Compiled ." & FM3Globals . SemFileSuffix & " file " 
+           , FileName := Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
+           )
+(* FIXME^ Don't let CheckPrefix emit error, in case we're just trying this out. *)
+        EXCEPT FM3SharedUtils . FatalError
+        =>  (* Abandon AcqPickleRd. *)
+            Rd . Close ( AcqFileRdT )
+          ; AcqFileRdT := NIL (*GC?*) 
+          ; AcqSemFileT . close ( )
+          ; AcqSemFileT := NIL (*GC?*) 
+          ; UnitTRef ^ . UttState := Ust . UsNotLoadable
+        END (*EXCEPT*)
+
+      (* sem file hash and src file time are redundant copies brought out front
+         so a sem file's relevence can be checked w/o unpickling the whole thing.
+      *)
+      ; AcqSemHash := PickleStubs . InWord ( AcqPickleRd )
+      ; AcqSemTime := PickleStubs . InLongreal ( AcqPickleRd )
+      ; UnitTRef ^ . UttState := Ust . UsHeadRead
+      END AcqFindAndOpenSemFile
+
+  (* Nested because it shares too many variables with AcquireUnit. *) 
+  ; PROCEDURE AcqReadSemFileRemainder
+      ( UnitTRef : FM3Units . UnitTRefTyp ) : BOOLEAN (* Success. *)
+
+    (* Read the UnitTyp pickle and connect it to the UnitTTyp. *) 
+
+    = VAR LRefany : REFANY
+    ; VAR LResult : BOOLEAN 
+
+    ; BEGIN (*AcqReadSemFileRemainder*)
+        TRY LRefany := AcqPickleRd . read ( ) 
+        EXCEPT ELSE
+          EmitSemFailureMsg
+            ( Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
+            , "unpickling"
+            , ReqPosition
+            , ReqKind
+            )  
+        ; UnitTRef ^ . UttState := Ust . UsNotLoadable
+        ; LResult := FALSE 
+        END (*EXCEPT*) 
+      ; TYPECASE LRefany OF
+        | NULL
+        =>  EmitSemFailureMsg
+              ( Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
+              , "NIL pickle"
+              , ReqPosition
+              , ReqKind
+              )
+          ; UnitTRef ^ . UttState := Ust . UsNotLoadable 
+          ; LResult := FALSE 
+
+        | FM3Units . UnitRefTyp ( TUnitRef )
+        =>  UnitTRef ^ . UttUnitRef := TUnitRef
+          ; UnitTRef ^ . UttState := Ust . UsLoaded
+          ; LResult := TRUE 
+
+        ELSE
+          EmitSemFailureMsg
+            ( Pathname . Last ( UnitTRef ^ . UttSrcFilePath ) 
+            , "wrongly typed pickle"
+            , ReqPosition
+            , ReqKind 
+            )  
+        ; UnitTRef ^ . UttState := Ust . UsNotLoadable 
+        ; LResult := FALSE 
+        END (*TYPECASE*)
+            
+      (* It appears one can just abandon AcqPickleRd with no close actions. *) 
+      ; Rd . Close ( AcqPickleRd . rd ) 
+      ; RETURN LResult  
+      END AcqReadSemFileRemainder
+
+  ; VAR LSrcFileSimpleName : TEXT
   ; VAR LSemFileSimpleName : TEXT
   ; VAR LPkgDirName : TEXT
   ; VAR LSemPkgDirName : TEXT
-  ; VAR LSemFileT : File . T 
-  ; VAR LSemHash : FM3Utils . HashTyp 
-  ; VAR LSemTime : Time . T
   ; VAR LSrcTime : Time . T
-  ; VAR LPickleRd : Pickle . Reader 
   ; VAR LSrcPkgDirName : TEXT
   ; VAR LSrcFileT : File . T 
-  ; VAR LStdTok : FM3SrcToks . TokTyp 
-
+  ; VAR LStdTok : FM3SrcToks . TokTyp
+  
   ; BEGIN (*AcquireUnit*)
       IF UnitTRef = NIL THEN RETURN END (*IF*) 
     ; CASE UnitTRef ^ . UttState OF
@@ -1180,9 +1201,9 @@ MODULE  FM3Compile
       | Ust . UsNew (* Need to get something from src or sem file. *)
       =>  (* Get info about a possible sem file in build dir of compile pkg. *)
           LSemPkgDirName := NIL
-        ; LSemFileT := NIL 
-        ; LSemHash := FM3Base . HashNull
-        ; LSemTime := FIRST ( Time . T ) 
+        ; AcqSemFileT := NIL 
+        ; AcqSemHash := FM3Base . HashNull
+        ; AcqSemTime := FIRST ( Time . T ) 
         
         ; LSrcFileSimpleName := Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
         ; LSemFileSimpleName
@@ -1193,24 +1214,14 @@ MODULE  FM3Compile
           THEN LPkgDirName := FM3CLOptions . PkgDirName
           ELSE LPkgDirName := FM3CLOptions . ResourceDirName
           END (*IF*)
-        ; IF FM3Files . FindAndOpenRdFileT
-               ( ARRAY OF TEXT { LPkgDirName }
-               , FM3Globals . BuildDirName 
-               , LSemFileSimpleName
-               , (*OUT*) LSemPkgDirName 
-               , (*OUT*) LSemFileT  
-               )
-          THEN (* Found sem file in comp pkg dir and opened LSemFileT on it. *)
-            EVAL ReadSemHeadInfo
-                   ( UnitTRef
-                   , LSemFileT
-                   , ReqPosition 
-                   , ReqKind 
-                   , (*OUT*) LPickleRd 
-                   , (*OUT*) LSemHash
-                   , (*OUT*) LSemTime
-                   )
-          END (*IF*) 
+
+        ; AcqFindAndOpenSemFile
+            ( ARRAY OF TEXT { LPkgDirName } , LSemFileSimpleName , UnitTRef )
+
+(* Could be UsNotFound, UsNotReadable, or UsHeadRead. *) 
+ 
+
+
 
         (* Also get info about a possible source file in compile pkg dir. *)
         ; LSrcPkgDirName := NIL
@@ -1233,24 +1244,24 @@ MODULE  FM3Compile
                   Compile or load it.
                *) 
             IF FM3CLToks . CltForceCompile IN FM3CLOptions . OptionTokSet 
-               OR LSemFileT = NIL
-               OR LSrcTime > LSemTime
+               OR AcqSemFileT = NIL
+               OR LSrcTime > AcqSemTime
             THEN (* Forced or ( absent or outdated sem file. ) *)   
               CompileUnit ( UnitTRef , LSrcFileT , LStdTok , ReqPosition )
             ELSE (* Not forced & there is an up-to-date sem file.  Load it. *)
-              EVAL ReadSemFileRemainder
-                ( UnitTRef , LPickleRd , ReqPosition , ReqKind )
-            ; AcquireTransUnits ( UnitTRef , ReqPosition ) 
+
+(* Only if UsHeadRead. Errors otherwise. Error msgs? Close anything? *) 
+              EVAL AcqReadSemFileRemainder ( UnitTRef )
+            ; EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition ) 
             ; UnitTRef ^ . UttState := Ust . UsLoaded
             END (*IF*)
           ELSE (* No source file. *)
-            IF LSemFileT # NIL
+            IF AcqSemFileT # NIL
             THEN (* Can't check currency, can't compile, assume sem file
                     is usable and load it.
                  *)
-              EVAL ReadSemFileRemainder
-                ( UnitTRef , LPickleRd , ReqPosition , ReqKind )
-            ; AcquireTransUnits ( UnitTRef , ReqPosition ) 
+              EVAL AcqReadSemFileRemainder ( UnitTRef )
+            ; EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition ) 
             ; UnitTRef ^ . UttState := Ust . UsLoaded
             ELSE (* Nothing in compile package. *)
               IF ReqKind = Urkt . UrkCL
@@ -1260,63 +1271,54 @@ MODULE  FM3Compile
                       { "No source nor compiled file found in package directory \""
                       , LPkgDirName
                       , "\""
-                      , FM3Messages . NLIndent
-                      , "  " 
+                      , FM3Messages . NLIndent2
                       , "for command-line request \""
                       , LSrcFileSimpleName
                       , "\"." 
                       } 
                   )
               ELSE (* look for a sem file in an export/import pkg. *)
-              (* No compile.  Assume it is OK. *) 
-                IF FM3Files . FindAndOpenRdFileT
-                     ( FM3CLOptions . ImportPkgDirList ^
-                     , FM3Globals . BuildDirName 
-                     , LSemFileSimpleName
-                     , (*OUT*) LSemPkgDirName 
-                     , (*OUT*) LSemFileT  
+              (* No compile.  Assume it is OK. *)
+
+                AcqFindAndOpenSemFile
+                  ( FM3CLOptions . ImportPkgDirList ^
+                  , LSemFileSimpleName 
+                  , UnitTRef 
+                  )
+               ; CASE UnitTRef ^ . UttState OF
+(*May be UsNorFound, UsNotReadable or UsHeadRead. *) 
+                 | Ust . UsLoaded
+                 => (* OK*)
+                     EVAL AcqReadSemFileRemainder ( UnitTRef )
+                   ; EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition ) 
+
+                 ELSE (* Nothing found. *) 
+                   FM3Messages . FM3LogArr
+                     ( ARRAY OF REFANY
+                         { "No source nor compiled file for requested "
+                         , FM3Units . UnitReqKindTag ( ReqKind )
+                         , " \""
+                         , LSrcFileSimpleName
+                         , "\" in compile package \""
+                         , LPkgDirName
+                         , "\","
+                         , FM3Messages . NLIndent
+                         , "  nor compiled file in any library package."
+                         , ExpImpPkgListImageOnce ( ) 
+                         }
                      )
-                THEN (* Found and opened sem file in package dir. Load it. *)
-                  EVAL ReadSemHeadInfo
-                         ( UnitTRef
-                         , LSemFileT
-                         , ReqPosition 
-                         , ReqKind 
-                         , (*OUT*) LPickleRd 
-                         , (*OUT*) LSemHash
-                         , (*OUT*) LSemTime
-                         )
-                ; EVAL ReadSemFileRemainder 
-                    ( UnitTRef , LPickleRd , ReqPosition , ReqKind )
-                ; AcquireTransUnits ( UnitTRef , ReqPosition ) 
-                ; UnitTRef ^ . UttState := Ust . UsLoaded
-                ELSE (* Nothing found. *) 
-                  FM3Messages . FM3LogArr
-                    ( ARRAY OF REFANY
-                        { "No source nor compiled file for requested "
-                        , FM3Units . UnitReqKindTag ( ReqKind )
-                        , " \""
-                        , LSrcFileSimpleName
-                        , "\" in compile package \""
-                        , LPkgDirName
-                        , "\","
-                        , FM3Messages . NLIndent
-                        , "  nor compiled file in any library package."
-                        , ExpImpPkgListImageOnce ( ) 
-                        }
-                    )
-                ; UnitTRef . UttState := Ust . UsNotFound
-                END (*IF*) 
+                 ; UnitTRef . UttState := Ust . UsNotFound
+                 END (*CASE*) 
               END (*IF*) 
             END (*IF*) 
           END (*IF*) 
       END (*CASE*) 
-    ; IF LSemFileT # NIL THEN LSemFileT . close ( ) END (*IF*) 
+    ; IF AcqSemFileT # NIL THEN AcqSemFileT . close ( ) END (*IF*) 
     ; IF LSrcFileT # NIL
       THEN
         TRY LSrcFileT . close ( ) EXCEPT ELSE END (*EXCEPT*) 
+(*          ^Why does this raise an exception? *) 
       END (*IF*)
-(* ^Why does this raise an exception? *) 
     END AcquireUnit
 
 ; BEGIN

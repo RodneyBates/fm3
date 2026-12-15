@@ -102,9 +102,10 @@ INTERFACE FM3Units
       ; UntExpImpIdSet : IntSets . T := NIL (* IntSets . Empty ( ) *) 
           (* ^Atoms of idents [ex/im]ported into this unit. *)  
       ; UntExpImpMap : VarArray_Int_ExpImpProxy . T 
-          (* ^Unit Ident atom to ExpImpProxy.
-             We fill this very early, during [ex|im]port processing of the unit,
-             so exported and imported atoms will be compactly numbered.
+          (* ^Unit Ident atom to ExpImpProxy. 
+             We fill this and UntExpImpIdSet very early, during [ex|im]port
+             processing of the unit, so exported and imported atoms will be
+             compactly numbered.
           *)
           (* INVARIANT: Atom is in UntExpImpMap IFF in UntExpImpIdSet. *) 
       ; UntExpImpRefSetxxx : IntSets . T := NIL (* IntSets . Empty ( ) *) 
@@ -121,8 +122,8 @@ INTERFACE FM3Units
         (* ^In the unit's top-level scope.  As opposed to imported proxies,
             which are all lower-numbered. *)
       ; UntInfoCt := 0 
-      ; UntWarningCt := 0   
-      ; UntErrorCt := 0 
+      ; UntWarningCt := 0
+      ; UntCodeErrorCt := 0 (* Other compile errors. *)
       ; UntNextDeclNo : INTEGER := 1
       ; UntStdTok : FM3SrcToks . TokTyp := FM3Base . TokNull
         (* ^Derived from unit file name. *)
@@ -130,6 +131,8 @@ INTERFACE FM3Units
       ; UntUnsafe : BOOLEAN := FALSE  
       ; UntHasStdUnitPragma : BOOLEAN := FALSE (* Has the FM3_STDUNIT pragma. *)
       END (*UnitTyp*)
+
+; VAR (* So debugger can see it.*) UnitTypSize := BYTESIZE ( UnitTyp ) 
 
 ; CONST UnitNull
     = UnitTyp
@@ -160,15 +163,18 @@ INTERFACE FM3Units
         , UntPass2Result := - 1
         , UntPass3Result := - 1
         , UntInfoCt := 0
-        , UntWarningCt := 0  
-        , UntErrorCt := 0 
+        , UntWarningCt := 0
+        , UntCodeErrorCt := 0 
+        , UntNextDeclNo := 1 
         , UntFirstTrueDeclNo := 1 
         , UntStdTok := FM3Base . TokNull
         , UntKind := UnitKindTyp . UkNull 
         , UntUnsafe := FALSE  
         , UntHasStdUnitPragma := FALSE 
-        , UntNextDeclNo := 0
         }
+
+; PROCEDURE MakeUnitFieldsNull ( UnitRef : UnitRefTyp )
+(* This is for finding what is causing pickling to crash the GC. *) 
 
 (* Transient info about a unit. Present while the unit is in compilation
    or loaded after being compiled by a prior run.
@@ -184,6 +190,8 @@ INTERFACE FM3Units
          , UsNew 
          , UsNotFound   
          , UsNotLoadable
+         , UsNotReadable
+         , UsHeadRead
          , UsNotUsable
          , UsExporting
          , UsImporting
@@ -218,10 +226,6 @@ INTERFACE FM3Units
       (* This UnitTTyp rec exists before the UnitType rec (above), but the
          latter outlives the former (When written out), so each needs its
          own copy of the SrcFilePath.
-      *) 
-      (* The UnitTTyp rec exists before the UnitType rec, but the latter
-         outlives the former (When written out), so each needs its own
-         copy of the SrcFilePath.
       *) 
       ; UttUnitRef : UnitRefTyp := NIL
       ; UttSrcUniRdT : UniRd . T := NIL 
@@ -269,14 +273,18 @@ INTERFACE FM3Units
           (* ^Where on the units stack this UnitTRef is. *) 
       ; UttSelfUnitNo : FM3Globals . UnitNoTyp := FM3Globals . UnitNoNull
           (* ^Self-referential. *)
+      ; UttUnitNameAtom := FM3Base . AtomNull 
       ; Utt1stReqPosition := FM3Base . PositionNull
       ; Utt1stReqKind := FM3Base . UnitReqKindTyp . UrkNull
       ; UttState := UnitStateTyp . UsNull
       ; UttInExpImpCycle : BOOLEAN := FALSE
-      ; UttHasImportedErrors := FALSE 
-      ; UttHasLocalErrors := FALSE 
-      ; UttIsUsable : BOOLEAN := FALSE 
+      ; UttHasExpImpErrors := FALSE
+        (* ^Only errors that make some [ec|im]port unusable.
+            Not including errors involving validly [ex|im]ported interfaces.
+        *) 
       END (*UnitTTyp*)
+
+; VAR (* So debugger can see it.*) UnitTTypSize := BYTESIZE ( UnitTTyp ) 
 
 ; <*INLINE*>
   PROCEDURE UnitTRefOfUnitNo ( UnitNo : FM3Globals . UnitNoTyp ) : UnitTRefTyp
@@ -304,7 +312,8 @@ INTERFACE FM3Units
         , EipUnitNo := FM3Globals . UnitNoNull
           (* ^Null means present but not usable. *)
         , EipDeclNo := FM3Globals . DeclNoNull
-        , EipImportingUnitNo := FM3Globals . UnitNoNull 
+        , EipImportingUnitNo := FM3Globals . UnitNoNull
+        , EipUnitNameAtom := FM3Base . AtomNull 
         , EipImportingUnitPosition := FM3Base . PositionNull
         , EipReqKind := FM3Base . UnitReqKindTyp . UrkNull  
         } 
