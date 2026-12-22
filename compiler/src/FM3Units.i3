@@ -73,7 +73,6 @@ INTERFACE FM3Units
          latter outlives the former (When written out), so each needs its
          own copy of the SrcFilePath.
       *) 
-      ; UntSrcFileTime : Time . T 
       ; UntUnitFileSimpleName : TEXT := NIL 
       ; UntUnitIdent : FM3OpenArray_Char . T := NIL 
       ; UntUnitIdentPos : FM3Base . tPosition := FM3Base . PositionNull 
@@ -113,7 +112,6 @@ INTERFACE FM3Units
           (* ^Contains IdAtoms of [ex|im]ports and decls known at
               unit's top level
           *)
-      ; UntHash : FM3Utils . HashTyp := FM3Utils . HashNull 
       ; UntScanResult : INTEGER := - 1  
       ; UntParseResult : INTEGER (* Parse error count.*) 
       ; UntPass2Result : INTEGER := - 1
@@ -138,12 +136,10 @@ INTERFACE FM3Units
     = UnitTyp
         { UntSrcFileSimpleName := NIL 
         , UntSrcFilePath := NIL
-        , UntSrcFileTime := FIRST ( Time . T ) 
         , UntUnitFileSimpleName := NIL 
         , UntUnitIdent := NIL 
         , UntUnitIdentPos := FM3Base . PositionNull 
         , UntBuildDirPath := NIL 
-        , UntSrcTime := FIRST ( Time . T )  
         , UntPassNosDisAsmed := FM3CLOptions . PassNoSetEmpty  
         , UntPassNosDumped := FM3CLOptions . PassNoSetEmpty 
         , UntIdentAtomDict := NIL
@@ -157,7 +153,6 @@ INTERFACE FM3Units
         , UntExpImpMap := NIL
         , UntExpImpRefSetxxx := NIL 
         , UntScopeRef := NIL  
-        , UntHash := 0
         , UntScanResult := - 1  
         , UntParseResult := - 1 
         , UntPass2Result := - 1
@@ -188,18 +183,19 @@ INTERFACE FM3Units
 ; TYPE UnitStateTyp 
        = { UsNull
          , UsNew 
-         , UsNotFound   
-         , UsNotLoadable
-         , UsNotReadable
-         , UsHeadRead
-         , UsNotUsable
-         , UsExporting
-         , UsImporting
-         , UsCompiling 
-         , UsLoaded
+         , UsSemNotFound   
+         , UsSemNotOpened
+         , UsSemBadHeader
+         , UsSemBadPickle 
+         , UsSemHeadRead
+         , UsSemBadVersion 
+         , UsSemLoaded
              (* obj file exists, was loaded earlier in this compile run,
                 and is up to date WRC its src.
              *)
+         , UsExporting
+         , UsImporting
+         , UsCompiling 
          , UsCompiled
             (* obj file exists in the compile package, was compiled earlier in
               this compile run, and is thus up to date WRT src.
@@ -211,7 +207,7 @@ INTERFACE FM3Units
 ; CONST UnitStateSetUsable
         = SET OF UnitStateTyp
             { UnitStateTyp . UsCompiled 
-            , UnitStateTyp . UsLoaded
+            , UnitStateTyp . UsSemLoaded
             } 
 
 ; PROCEDURE UnitReqKindImage ( Kind : FM3Base . UnitReqKindTyp ) : TEXT 
@@ -222,14 +218,16 @@ INTERFACE FM3Units
 ; TYPE UnitTTyp
     = RECORD
         UttStackLink : UnitTRefTyp := NIL
+      ; UttUnitRef : UnitRefTyp := NIL
       ; UttSrcFilePath : TEXT 
       (* This UnitTTyp rec exists before the UnitType rec (above), but the
          latter outlives the former (When written out), so each needs its
          own copy of the SrcFilePath.
       *) 
-      ; UttUnitRef : UnitRefTyp := NIL
+      ; UttSrcFileTime : Time . T := FIRST ( Time . T )
       ; UttSrcUniRdT : UniRd . T := NIL 
       ; UttLogWrT : Wr . T := NIL
+      ; UttSrcFileHash : FM3Utils . HashTyp := FM3Utils . HashNull 
       ; UttPatchStackSimpleName : TEXT := NIL
       ; UttPatchStackRdBack : RdBackFile . T := NIL
       ; UttMaxPatchStackDepth : LONGINT := 0L

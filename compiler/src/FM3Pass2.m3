@@ -2608,7 +2608,8 @@ TRUE OR
             LExpImpUnitTRef (* Implicit NARROW. *) 
               := VarArray_Int_Refany . Fetch ( FM3Units . UnitTMap , LUnitNo )
           ; LExpImpUnitRef := LExpImpUnitTRef ^ . UttUnitRef 
-          ; LIsUsable := LExpImpUnitTRef ^ . UttState # Ust . UsNotUsable
+          ; LIsUsable
+              := LExpImpUnitTRef ^ . UttState IN FM3Units . UnitStateSetUsable 
 (* Consistify: Two ways of denoting nonusability. *) 
           END (*IF*)
         ; IF LIsUsable

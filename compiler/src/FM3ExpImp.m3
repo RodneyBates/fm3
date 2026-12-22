@@ -273,7 +273,7 @@ MODULE FM3ExpImp
       ; LProxy . EipDeclNo  := FromUnitDeclNo
       ; LProxy . EipImportingUnitNo
           := FM3Units . UnitTStackTopRef ^ . UttSelfUnitNo 
-      ; LProxy . EipHash := LFromUnitRef ^ . UntHash 
+      ; LProxy . EipHash := FromUnitTRef ^ . UttSrcFileHash  
       ; LProxy . EipUnitNameAtom := FromUnitTRef ^ . UttUnitNameAtom 
       ; LProxy . EipImportingUnitPosition := ExpImpPosition
       ; LProxy . EipReqKind := ReqKind 
@@ -371,7 +371,7 @@ MODULE FM3ExpImp
       (* ^Makes it present but not useable. *) 
       ; LProxy . EipImportingUnitNo := LIntoUnitTRef ^ . UttSelfUnitNo  
       ; LProxy . EipDeclNo := FM3Globals . DeclNoNull
-      ; LProxy . EipHash := LFromUnitRef ^ . UntHash 
+      ; LProxy . EipHash := FromUnitTRef ^ . UttSrcFileHash  
       ; LProxy . EipUnitNameAtom := FromUnitTRef ^ . UttUnitNameAtom 
       ; LProxy . EipImportingUnitPosition := IdScanAttribute . Position
       ; LProxy . EipReqKind := Urkt . UrkImport  
@@ -409,7 +409,7 @@ MODULE FM3ExpImp
       ; Elem . EipDeclNo := FM3Globals . DeclNoNull
       ; Elem . EipImportingUnitNo
           := FM3Units . UnitTStackTopRef ^ . UttSelfUnitNo
-      ; Elem . EipHash := LFromUnitTRef ^ . UttUnitRef ^ . UntHash
+      ; Elem . EipHash := LFromUnitTRef ^ . UttSrcFileHash
       ; Elem . EipUnitNameAtom := LFromUnitTRef ^ . UttUnitNameAtom
       ; Elem . EipImportingUnitPosition := ASScanAttr . Position
       ; Elem . EipReqKind := Urkt . UrkImport 

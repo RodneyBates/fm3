@@ -1397,7 +1397,8 @@ MODULE FM3Scanner
         ELSIF GTopSsRef ^ . SsPragmaDepth = 0
         THEN (* We're not inside a pragma. *) 
           FM3Utils . ContribToHashI 
-             ( (*IN OUT*) GTopSsRef . SsUnitTRef ^ . UttUnitRef ^ . UntHash
+             ( (*IN OUT*)
+               GTopSsRef . SsUnitTRef ^ . UttSrcFileHash
              , VAL ( ORD ( Attribute . SaHash ) , FM3Utils . HashTyp ) 
              ) 
         ; RETURN Attribute . SaTok
@@ -1407,7 +1408,8 @@ MODULE FM3Scanner
                   )
         THEN (* Closing delimiter of a not-nested pragma. *) 
           FM3Utils . ContribToHashI 
-             ( (*IN OUT*) GTopSsRef . SsUnitTRef ^ . UttUnitRef ^ . UntHash
+             ( (*IN OUT*)
+               GTopSsRef . SsUnitTRef ^ . UttSrcFileHash
              , VAL ( ORD ( Attribute . SaHash ) , FM3Utils . HashTyp ) 
              )
         ; FM3Utils . FinalizeHash ( (*IN OUT*) Attribute . SaHash ) 

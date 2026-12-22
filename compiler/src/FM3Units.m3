@@ -78,7 +78,6 @@ MODULE FM3Units
 
     ; UnitRef ^ . UntSrcFileSimpleName := NIL 
     ; UnitRef ^ . UntSrcFilePath := NIL
-    ; UnitRef ^ . UntSrcFileTime := FIRST ( Time . T ) 
     ; UnitRef ^ . UntUnitFileSimpleName := NIL
     ; UnitRef ^ . UntUnitIdent := NIL 
     ; UnitRef ^ . UntUnitIdentPos := FM3Base . PositionNull 
@@ -97,7 +96,6 @@ MODULE FM3Units
     ; UnitRef ^ . UntExpImpMap := NIL
     ; UnitRef ^ . UntExpImpRefSetxxx := NIL 
     ; UnitRef ^ . UntScopeRef := NIL  
-    ; UnitRef ^ . UntHash := FM3Base . HashNull 
     ; UnitRef ^ . UntScanResult := - 1  
     ; UnitRef ^ . UntParseResult := 0
     ; UnitRef ^ . UntPass2Result := - 1
@@ -181,12 +179,17 @@ MODULE FM3Units
       CASE State OF
       | UnitStateTyp . UsNull => RETURN "UsNull" 
       | UnitStateTyp . UsNew => RETURN "UsNew" 
-      | UnitStateTyp . UsNotFound => RETURN "UsNotFound" 
-      | UnitStateTyp . UsNotLoadable => RETURN "UsNotLoadable" 
-      | UnitStateTyp . UsNotReadable => RETURN "UsNotReadable" 
-      | UnitStateTyp . UsHeadRead => RETURN "UsHeadRead" 
-      | UnitStateTyp . UsLoaded => RETURN "UsLoaded" 
-      | UnitStateTyp . UsCompiled => RETURN "UsCompiled" 
+      | UnitStateTyp . UsSemNotFound => RETURN "UsSemNotFound"
+      | UnitStateTyp . UsSemNotOpened => RETURN "UsSemNotOpened"
+      | UnitStateTyp . UsSemBadHeader => RETURN "UsSemBadHeader"
+      | UnitStateTyp . UsSemBadPickle => RETURN "UsSemBadPickle"
+      | UnitStateTyp . UsSemHeadRead => RETURN "UsSemHeadRead"
+      | UnitStateTyp . UsSemBadVersion => RETURN "UsSemBadVersion"
+      | UnitStateTyp . UsSemLoaded => RETURN "UsSemLoaded"
+      | UnitStateTyp . UsExporting => RETURN "UsExporting"
+      | UnitStateTyp . UsImporting => RETURN "UsImporting"
+      | UnitStateTyp . UsCompiling => RETURN "UsCompiling"
+      | UnitStateTyp . UsCompiled => RETURN "UsCompiled"
       END (*CASE*)   
    END UnitStateImage
 

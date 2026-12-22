@@ -496,8 +496,7 @@ MODULE FM3SharedUtils
       IF NOT IsOK
       THEN
         RaiseFatal
-          ( CatStrings ( FileTag , FileName , " is not an FM3 internal file." )
-          )
+          ( CatStrings ( FileTag , FileName , " is not an FM3 internal file." ) )
       ELSIF ActualFileKind # ExpectedFileKind 
       THEN 
         RaiseFatal
