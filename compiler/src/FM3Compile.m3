@@ -906,7 +906,7 @@ MODULE  FM3Compile
     ; UnitTRef ^ . UttUnitRef ^ . UntBuildDirPath := LBuildDirPath 
     END EnsureBuildDirExists
 
-; PROCEDURE CompileUnit
+; PROCEDURE CompileOpenSrcFile
     ( UnitTRef : FM3Units . UnitTRefTyp
    (* ^PRE: non-NIL and has at least the fields set byu GetnitTRefOfFileName. *) 
     ; SrcFileT : File . T
@@ -922,7 +922,7 @@ MODULE  FM3Compile
   ; VAR LUnitLogFullName : TEXT
   
   ; <* FATAL Wr . Failure , Thread . Alerted *>
-    BEGIN (*CompileUnit*)
+    BEGIN (*CompileOpenSrcFile*)
       LUnitRef := FM3Units . NewUnitRef ( ) 
     ; UnitTRef ^ . UttUnitRef := LUnitRef 
     ; LUnitRef ^ . UntSrcFilePath := UnitTRef ^ . UttSrcFilePath
@@ -1016,7 +1016,7 @@ MODULE  FM3Compile
       (* bsck to the previous, now current unit. *) 
     ; FM3Units . CacheTopUnitValues ( ) 
     ; UnitTRef . UttState := Ust . UsCompiled
-    END CompileUnit
+    END CompileOpenSrcFile
 
 ; PROCEDURE UnitStateText ( UnitTState : FM3Units . UnitStateTyp ) : TEXT 
 
@@ -1052,13 +1052,15 @@ MODULE  FM3Compile
      Omit steps 1..3 when not command-line requested. 
   *) 
     
-  = VAR AcqSemFileT : File . T 
+  = VAR AcqSrcFileSimpleName : TEXT
+  ; VAR AcqPkgDirName : TEXT
+  ; VAR AcqSemFileT : File . T 
   ; VAR AcqFileRdT : FileRd .T
   ; VAR AcqPickleRd : Pickle . Reader
 
   ; PROCEDURE AcqEmitSemFileError ( )
       : BOOLEAN  (* UnitTRef ^ has a semfile failure state.  Message emitted. *)
-    (* Only for cases that UnitTRef had no usable sem file. *) 
+    (* Only reports cases that UnitTRef had no usable sem file. *) 
 
     = VAR LReason : TEXT
 
@@ -1084,28 +1086,44 @@ MODULE  FM3Compile
           ; RETURN TRUE 
       END AcqEmitSemFileError
 
-  ; PROCEDURE AcqCloseAfterLoad ( )
+  ; PROCEDURE AcqEmitNoFileError ( )
 
-  = BEGIN (*AcgCloseAfterLoad *) 
-      IF AcqFileRdT # NIL
-      THEN 
-        Rd . Close ( AcqFileRdT )
-      ; AcqFileRdT := NIL (*GC?*)
-      END (*IF*)
-    ; IF AcqSemFileT # NIL
-      THEN 
-        AcqSemFileT . close ( )
-      ; AcqSemFileT := NIL (*GC?*) 
-      END (*IF*)
-    END AcqCloseAfterLoad
+    = VAR LCLTag : TEXT := NIL
+    ; VAR LLibTag : TEXT := NIL
+    ; VAR LLibListTag : TEXT := NIL
+
+    ; BEGIN (*AcqEmitNoFileError*)
+        IF ReqKind = Urkt . UrkCL
+        THEN LCLTag := "source or "
+        ELSE
+          LLibTag := " or library directories"
+        ; LLibListTag := ExpImpPkgListImageOnce ( )
+        END (*IF*) 
+      ; FM3Messages . FM3LogArr
+          ( ARRAY OF REFANY
+              { "No "
+              , LCLTag
+              , "usable compiled file found for "
+              , FM3Units . UnitReqKindTag ( ReqKind ) 
+              , "ed unit"
+              , FM3Messages . NLIndent
+              , "\""
+              , AcqSrcFileSimpleName
+              , "\" in package directory"
+              , LLibTag
+              , "."
+              , LLibListTag 
+              } 
+          )
+    END AcqEmitNoFileError
 
   ; PROCEDURE AcqFindAndOpenSemFile 
       ( READONLY DirList : ARRAY OF TEXT ; SemFileSimpleName : TEXT )
     (* PRE UnitTRef # NIL and UnitTRef ^ . UttState # UsNull. *)
     (* POST: UnitTRef ^ . UttState
              IN { UsSemNotFound, UsSemNotOpened,UsSemBadHeader, UsSemHeadRead }.
-             IF UsHeadRead
-             THEN AcqSemFileT, AcqFileRdT, and AcqPickleRd Non-NIL and open.
+             IFF UsHeadRead
+             THEN AcqSemFileT, AcqFileRdT, and AcqPickleRd are Non-NIL and open.
                   UttSrcFileHash and UttSrcFileTime have been read into..
              ELSE UttState gives kind of failure.  AcqSemFileT and AcqFileRdT
                   are closed and NIL.  AcqPickleRd is abandoned and NIL.
@@ -1117,8 +1135,12 @@ MODULE  FM3Compile
     ; VAR LPrefixIsOK : BOOLEAN
 
     ; BEGIN (*AcqFindAndOpenSemFile*)
-        UnitTRef ^ . UttSrcFileHash := FM3Base . HashNull
-      ; UnitTRef ^ . UttSrcFileTime := FIRST ( Time . T ) 
+        AcqSemFileT := NIL
+      ; AcqFileRdT := NIL
+      ; AcqPickleRd := NIL 
+      ; UnitTRef ^ . UttSrcFileHash := FM3Base . HashNull
+      ; UnitTRef ^ . UttSrcFileTime := FIRST ( Time . T )
+      
       ; IF NOT FM3Files . FindAndOpenRdFileT
                  ( DirList 
                  , FM3Globals . BuildDirName 
@@ -1135,10 +1157,7 @@ MODULE  FM3Compile
       ; AcqFileRdT := NEW ( FileRd . T ) 
       ; TRY EVAL AcqFileRdT . init ( AcqSemFileT )
         EXCEPT ELSE
-          Rd . Close ( AcqFileRdT )
-        ; AcqFileRdT := NIL (*GC?*) 
-        ; AcqSemFileT . close ( )
-        ; AcqSemFileT := NIL (*GC?*) 
+          AcqCloseAfterLoad ( ) 
         ; UnitTRef ^ . UttState := Ust . UsSemNotOpened
         ; RETURN 
         END (*EXCEPT*)
@@ -1158,14 +1177,11 @@ MODULE  FM3Compile
            , ActualFileVersion := LVersion
            , ExpectedFileVersion := FM3SharedGlobals . FM3FileVersion0
            , FileTag := "Compiled ." & FM3Globals . SemFileSuffix & " file " 
-           , FileName := Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
+           , FileName := AcqSrcFileSimpleName 
            )
         EXCEPT FM3SharedUtils . FatalError ( Msg ) 
         =>  AcqPickleRd := NIL (* Abandon it. *)
-          ; Rd . Close ( AcqFileRdT )
-          ; AcqFileRdT := NIL (*GC?*) 
-          ; AcqSemFileT . close ( )
-          ; AcqSemFileT := NIL (*GC?*) 
+          ; AcqCloseAfterLoad ( ) 
           ; UnitTRef ^ . UttState := Ust . UsSemBadHeader
           ; RETURN 
         END (*EXCEPT*)
@@ -1180,7 +1196,7 @@ MODULE  FM3Compile
 
   ; PROCEDURE AcqReadSemFileRemainder ( ) : BOOLEAN (* Success. *)
     (* PRE: UnitTRef ^ . UttState := Ust . UsSemHeadRead. *)
-    (* POST: UnitTRef ^ . UttState IN { UsSemBasPickle, UsSemLoaded }. *) 
+    (* POST: UnitTRef ^ . UttState IN { UsSemBadPickle, UsSemLoaded }. *) 
 
     (* Read the UnitTyp pickle and connect it to the UnitTTyp. *) 
 
@@ -1211,9 +1227,22 @@ MODULE  FM3Compile
       ; RETURN LResult  
       END AcqReadSemFileRemainder
 
-  ; VAR LSrcFileSimpleName : TEXT
+  ; PROCEDURE AcqCloseAfterLoad ( )
+
+  = BEGIN (*AcgCloseAfterLoad *) 
+      IF AcqFileRdT # NIL
+      THEN 
+        Rd . Close ( AcqFileRdT )
+      ; AcqFileRdT := NIL (*GC?*)
+      END (*IF*)
+    ; IF AcqSemFileT # NIL
+      THEN 
+        AcqSemFileT . close ( )
+      ; AcqSemFileT := NIL (*GC?*) 
+      END (*IF*)
+    END AcqCloseAfterLoad
+
   ; VAR LSemFileSimpleName : TEXT
-  ; VAR LPkgDirName : TEXT
   ; VAR LSrcPkgDirName : TEXT
   ; VAR LSemPkgDirName : TEXT
   ; VAR LSrcTime : Time . T
@@ -1241,135 +1270,129 @@ MODULE  FM3Compile
       , Ust . UsCompiling
       =>  (* Shouldn't happen.. *)
           (* Do we even need these states? *)
-          <* ASSERT FALSE , "AcquireUnit during its own [ex|im]porting." *> 
+          <* ASSERT FALSE , "AcquireUnit during its own compiling." *> 
 (*FIXME: What to do? *) 
       
       | Ust . UsNew (* Need to get something from src or sem file. *)
-      =>
-        (* Look for a possible sem file in build dir of compile pkg. *)
-          LSemPkgDirName := NIL
-        ; AcqSemFileT := NIL 
-        
-        ; LSrcFileSimpleName := Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
-        ; LSemFileSimpleName
-            := Pathname . Join
-                 ( NIL , LSrcFileSimpleName , FM3Globals . SemFileSuffix )
-        ; LStdTok := StdUnitTok ( LSrcFileSimpleName )
-        ; IF LStdTok = FM3Base . TokNull  
-          THEN LPkgDirName := FM3CLOptions . PkgDirName
-          ELSE LPkgDirName := FM3CLOptions . ResourceDirName
-          END (*IF*)
-
-        ; AcqFindAndOpenSemFile
-            ( ARRAY OF TEXT { LPkgDirName } , LSemFileSimpleName )
-
-        (* Also get info about a possible source file in compile pkg dir. *)
+      =>  (* Look for a possible source file in compile pkg dir. *)
+          LSrcFileT := NIL
+        ; LSrcTime := FIRST ( Time . T )
         ; LSrcPkgDirName := NIL
-        ; LSrcFileT := NIL
-        ; LSrcTime := FIRST ( Time . T )   
+        
+        ; AcqSrcFileSimpleName := Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
+        ; LStdTok := StdUnitTok ( AcqSrcFileSimpleName )
+        ; IF LStdTok = FM3Base . TokNull  
+          THEN AcqPkgDirName := FM3CLOptions . PkgDirName
+          ELSE AcqPkgDirName := FM3CLOptions . ResourceDirName
+          END (*IF*)
         ; IF FM3Files . FindAndOpenRdFileT
-               ( ARRAY OF TEXT { LPkgDirName }
+               ( ARRAY OF TEXT { AcqPkgDirName }
                , FM3Globals . SrcDirName 
-               , LSrcFileSimpleName
+               , AcqSrcFileSimpleName
                , (*OUT*) LSrcPkgDirName 
                , (*OUT*) LSrcFileT
                )
-          THEN
-            LSrcTime := LSrcFileT . status ( ) . modificationTime 
+          THEN LSrcTime := LSrcFileT . status ( ) . modificationTime 
           END (*IF*)
 
-        (* Decide about what's in the compile package. *) 
         ; IF LSrcFileT # NIL
-          THEN (* Requested unit has a source file here in the compile package.
-                  Compile or load it.
-               *) 
-            IF FM3CLToks . CltForceCompile IN FM3CLOptions . OptionTokSet 
-               OR UnitTRef ^ . UttState # Ust . UsSemHeadRead
-                  (* /\ There's no half-loaded sem file to load . *) 
-               OR LSrcTime > UnitTRef ^ . UttSrcFileTime
-                  (* /\ Candidate sem file file is outdated. *) 
-            THEN 
-              CompileUnit ( UnitTRef , LSrcFileT , LStdTok , ReqPosition )
-              
-            ELSIF UnitTRef ^ . UttState = Ust . UsSemHeadRead
-            THEN (* Try finishing loading sem file. *)  
-              EVAL AcqReadSemFileRemainder ( )
-            ; IF UnitTRef ^ . UttState = Ust . UsSemLoaded
-              THEN (* Load success. *) 
-                EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition )
-              ; AcqCloseAfterLoad ( )
-              ELSE EVAL AcqEmitSemFileError ( ) 
-              END (*IF*) 
-              
-            ELSIF UnitTRef ^ . UttState = Ust . UsSemNotFound
-                  AND ReqKind # Urkt . UrkCL
-            THEN (* Fall thru' to look in lib packages. *) 
-            
-            END (*IF*)
-          ; TRY LSrcFileT . close ( ) EXCEPT ELSE END (*EXCEPT*) 
-(*              /\ Why does this raise an exception? *) 
+             AND FM3CLToks . CltForceCompile IN FM3CLOptions . OptionTokSet
+          THEN
+            CompileOpenSrcFile ( UnitTRef , LSrcFileT , LStdTok , ReqPosition )
+          
+          ELSE (* Look for a compiled file in the compile package. *) 
+            LSemPkgDirName := NIL
+          ; AcqSemFileT := NIL
+          ; AcqFileRdT := NIL
+          ; AcqPickleRd := NIL 
+          ; LSemFileSimpleName
+              := Pathname . Join
+                   ( NIL , AcqSrcFileSimpleName , FM3Globals . SemFileSuffix )
+          ; AcqFindAndOpenSemFile
+              ( ARRAY OF TEXT { AcqPkgDirName } , LSemFileSimpleName )
 
-          ELSE (* No source file. *)
-            IF AcqSemFileT # NIL
-            THEN (* Can't check currency, can't compile, assume sem file
-                    is usable and load it.
-                 *)
-              EVAL AcqReadSemFileRemainder ( )
-            ; EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition ) 
-            ; AcqCloseAfterLoad ( ) 
-            ; UnitTRef ^ . UttState := Ust . UsSemLoaded
-            
-            ELSE (*  Nothing in compile package. *)
-              IF ReqKind = Urkt . UrkCL
-              THEN (* Can't satisfy command line request. *) 
-                EVAL AcqEmitSemFileError ( )
-                     (* /\ Only does flawed sem file cases. *) 
-              ; FM3Messages . FM3LogArr
-                  ( ARRAY OF REFANY
-                      { "Neither source nor usable compiled file "
-                         & "found in package directory \""
-                      , LPkgDirName
-                      , "\""
-                      , FM3Messages . NLIndent2
-                      , "for command-line request \""
-                      , LSrcFileSimpleName
-                      , "\"." 
-                      } 
-                  )
-              ELSE (* Look for a sem file in an export or import pkg. *)
+          ; IF LSrcFileT # NIL 
+            THEN
+              CASE UnitTRef ^. UttState OF
+              | Ust . UsSemNotFound
+              , Ust . UsSemNotOpened 
+              , Ust . UsSemBadHeader 
+              => CompileOpenSrcFile
+                   ( UnitTRef , LSrcFileT , LStdTok , ReqPosition )
 
-                AcqFindAndOpenSemFile
-                  ( FM3CLOptions . ImportPkgDirList ^ , LSemFileSimpleName )
-              ; CASE UnitTRef ^ . UttState OF
-                | Ust . UsSemLoaded
-                 => (* already have it. *)
-
-                | Ust . UsSemHeadRead
-                => (* Finish loading compiled file. *)  
-                      EVAL AcqReadSemFileRemainder ( )
+              | Ust . UsSemHeadRead
+              =>  IF LSrcTime >= UnitTRef ^ . UttSrcFileTime
+                       (* /\ Candidate sem file file is outdated. *) 
+                  THEN CompileOpenSrcFile
+                         ( UnitTRef , LSrcFileT , LStdTok , ReqPosition )
+(* DECIDE: We don't know the source hash W/O compiling it> *) 
+                  ELSE
+                    EVAL AcqReadSemFileRemainder ( )
+                  ; IF UnitTRef ^ . UttState = Ust . UsSemBadPickle 
+                    THEN CompileOpenSrcFile
+                           ( UnitTRef , LSrcFileT , LStdTok , ReqPosition )
+                    ELSE (* Load success. *)
+                      IF UnitTRef ^. UttState # Ust . UsSemLoaded
+                      THEN <* ASSERT FALSE , "Sem file not loaded. " *>
+                      END (*IF*) 
                     ; EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition )
-                    ; AcqCloseAfterLoad ( ) 
-                    ; UnitTRef ^ . UttState := Ust . UsSemLoaded
+                    END (*IF*)
+                  END (*IF*) 
+                ; AcqCloseAfterLoad ( )
+              END (*CASE*) 
+            ELSE  (* No source file. *)
 
-                ELSE 
-                  IF AcqEmitSemFileError ( )
-                     (* /\ Only does flawed sem file cases. *) 
-                  THEN  
-                    FM3Messages . FM3LogArr
-                      ( ARRAY OF REFANY
-                          { "Neither source nor usable compiled file for "
-                          , FM3Units . UnitReqKindImage ( ReqKind )
-                          , "ed interface \"" 
-                          , LSrcFileSimpleName
-                          , "\"" 
-                          , ExpImpPkgListImageOnce ( ) 
-                          }
-                      )
-                  ELSE (* This can't be. *)
-                    <* ASSERT FALSE , "Invalid UnitState in sem directory." *>
-                  END (*END*)
-                END (*CASE*) 
-              END (*IF*) 
+              CASE UnitTRef ^. UttState OF
+              | Ust . UsSemNotOpened 
+              , Ust . UsSemBadHeader
+              => EVAL AcqEmitSemFileError ( ) 
+
+              | Ust . UsSemHeadRead
+              =>  EVAL AcqReadSemFileRemainder ( )
+                ; IF UnitTRef ^ . UttState = Ust . UsSemBadPickle 
+                  THEN
+                    EVAL AcqEmitSemFileError ( )
+                  ; AcqEmitNoFileError ( ) 
+
+                  ELSE (* Load success. *)
+                    IF UnitTRef ^. UttState # Ust . UsSemLoaded
+                    THEN <* ASSERT FALSE , "Sem file not loaded. " *>
+                    END (*IF*) 
+
+                  ; EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition )
+                  ; AcqCloseAfterLoad ( )
+                  END (*IF*)
+                  
+              | Ust . UsSemNotFound 
+              =>  IF ReqKind = Urkt . UrkCL
+                  THEN (* Out of options. *)
+                    AcqEmitNoFileError ( )
+                    
+                  ELSE (* Now look in lib dirs. *)
+                    AcqFindAndOpenSemFile
+                      ( FM3CLOptions . ImportPkgDirList ^ , LSemFileSimpleName )
+                  ; CASE UnitTRef ^ . UttState OF
+                    | Ust . UsSemLoaded
+                     => (* already have it. *)
+
+                    | Ust . UsSemHeadRead
+                    => (* Finish loading compiled file. *)  
+                        EVAL AcqReadSemFileRemainder ( )
+                      ; IF UnitTRef ^. UttState = Ust . UsSemBadPickle
+                        THEN
+                          EVAL AcqEmitSemFileError ( ) 
+                        ; AcqEmitNoFileError ( ) 
+                        ELSE 
+                          IF UnitTRef ^. UttState # Ust . UsSemLoaded
+                          THEN <* ASSERT FALSE , "Sem file not loaded. " *>
+                          END (*IF*) 
+                        ; EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition )
+                        ; UnitTRef ^ . UttState := Ust . UsSemLoaded
+                        END 
+                      ; AcqCloseAfterLoad ( ) 
+                    END (*CASE*) 
+                  END (*IF*)
+              END (*CASE*)
             END (*IF*) 
           END (*IF*) 
       END (*CASE*) 
