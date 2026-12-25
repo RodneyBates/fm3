@@ -808,7 +808,7 @@ MODULE FM3SharedUtils
 
   = BEGIN
       TRY FS . DeleteFile ( FileName )
-      EXCEPT OSError . E => (* It didn't exist. *) 
+      EXCEPT OSError . E => (* It didn't exist. *)
       END (*EXCEPT*)
     END DeleteFile
 

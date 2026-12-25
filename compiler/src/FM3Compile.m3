@@ -538,8 +538,7 @@ MODULE  FM3Compile
       FOR RPassNo := FIRST ( FM3CLOptions . PassNoTyp ) 
                   TO LAST ( FM3CLOptions . PassNoTyp )
       DO 
-        IF FM3CLOptions . PassNo2
-           IN UnitTRef ^ . UttUnitRef ^ . UntPassNosDisAsmed
+        IF RPassNo IN UnitTRef ^ . UttUnitRef ^ . UntPassNosDisAsmed
         THEN
           LPassFileFullName
             := Pathname . Join
@@ -550,6 +549,7 @@ MODULE  FM3Compile
         ; LCopyFileFullName 
             := Pathname . Join
                  ( NIL , LPassFileFullName , FM3Globals . CopyFileSuffix ) 
+        ; FM3SharedUtils . DeleteFile ( LCopyFileFullName )
         ; IF NOT RPassNo IN FM3CLOptions . PassNosToKeep  
           THEN
             FM3SharedUtils . DeleteFile ( LPassFileFullName )
@@ -723,7 +723,7 @@ MODULE  FM3Compile
           )
       END EmitSemFailureMsg
 
-; PROCEDURE FixLoadedUnitExpImps
+; PROCEDURE RenumberLoadedUnitExpImps
     ( IntoUnitTRef : FM3Units . UnitTRefTyp
     ; IntoReqPosition : FM3Base . tPosition
     )
@@ -835,7 +835,7 @@ MODULE  FM3Compile
 
   ; VAR LExpImpMap : VarArray_Int_ExpImpProxy . T 
 
-  ; BEGIN (*FixLoadedUnitExpImps*)
+  ; BEGIN (*RenumberLoadedUnitExpImps*)
       IF IntoUnitTRef = NIL THEN RETURN TRUE END (*IF*)
     ; FluIntoUnitRef := IntoUnitTRef ^ . UttUnitRef
     ; IF FluIntoUnitRef = NIL THEN RETURN TRUE END (*IF*)
@@ -862,8 +862,15 @@ MODULE  FM3Compile
       END (*IF*) 
     ; FluImpUnitAtomSet := NIL
     ; EVAL FM3Units . PopUnitT ( )
+    ; FM3Messages . InfoArr
+        ( ARRAY OF REFANY
+            { "Loaded and renumbered compiled file \""
+            , FluIntoUnitRef ^ . UntSrcFileSimpleName
+            , "\""
+            } 
+        )
     ; RETURN TRUE 
-    END FixLoadedUnitExpImps
+    END RenumberLoadedUnitExpImps
 
 ; PROCEDURE EnsureBuildDirExists
     ( UnitTRef : FM3Units . UnitTRefTyp ; ReqPosition : FM3Base . tPosition )
@@ -1018,6 +1025,7 @@ MODULE  FM3Compile
     ; UnitTRef . UttState := Ust . UsCompiled
     END CompileOpenSrcFile
 
+(**********************************************************************
 ; PROCEDURE UnitStateText ( UnitTState : FM3Units . UnitStateTyp ) : TEXT 
 
   = BEGIN (*UnitStateText*)
@@ -1037,6 +1045,7 @@ MODULE  FM3Compile
       ELSE RETURN ""
       END (*CASE*) 
     END UnitStateText
+=====================================================================*)
 
 (*EXPORTED.*)
 ; PROCEDURE AcquireUnit
@@ -1231,13 +1240,13 @@ MODULE  FM3Compile
 
   = BEGIN (*AcgCloseAfterLoad *) 
       IF AcqFileRdT # NIL
-      THEN 
-        Rd . Close ( AcqFileRdT )
+      THEN
+        TRY Rd . Close ( AcqFileRdT ) EXCEPT ELSE END (*EXCEPT*) 
       ; AcqFileRdT := NIL (*GC?*)
       END (*IF*)
     ; IF AcqSemFileT # NIL
       THEN 
-        AcqSemFileT . close ( )
+        TRY AcqSemFileT . close ( ) EXCEPT ELSE END (*EXCEPT*) 
       ; AcqSemFileT := NIL (*GC?*) 
       END (*IF*)
     END AcqCloseAfterLoad
@@ -1335,7 +1344,7 @@ MODULE  FM3Compile
                       IF UnitTRef ^. UttState # Ust . UsSemLoaded
                       THEN <* ASSERT FALSE , "Sem file not loaded. " *>
                       END (*IF*) 
-                    ; EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition )
+                    ; EVAL RenumberLoadedUnitExpImps ( UnitTRef , ReqPosition )
                     END (*IF*)
                   END (*IF*) 
                 ; AcqCloseAfterLoad ( )
@@ -1359,7 +1368,7 @@ MODULE  FM3Compile
                     THEN <* ASSERT FALSE , "Sem file not loaded. " *>
                     END (*IF*) 
 
-                  ; EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition )
+                  ; EVAL RenumberLoadedUnitExpImps ( UnitTRef , ReqPosition )
                   ; AcqCloseAfterLoad ( )
                   END (*IF*)
                   
@@ -1372,6 +1381,9 @@ MODULE  FM3Compile
                     AcqFindAndOpenSemFile
                       ( FM3CLOptions . ImportPkgDirList ^ , LSemFileSimpleName )
                   ; CASE UnitTRef ^ . UttState OF
+                    | Ust . UsSemNotFound
+                    =>  AcqEmitNoFileError ( )
+
                     | Ust . UsSemLoaded
                      => (* already have it. *)
 
@@ -1386,7 +1398,8 @@ MODULE  FM3Compile
                           IF UnitTRef ^. UttState # Ust . UsSemLoaded
                           THEN <* ASSERT FALSE , "Sem file not loaded. " *>
                           END (*IF*) 
-                        ; EVAL FixLoadedUnitExpImps ( UnitTRef , ReqPosition )
+                        ; EVAL RenumberLoadedUnitExpImps
+                                 ( UnitTRef , ReqPosition )
                         ; UnitTRef ^ . UttState := Ust . UsSemLoaded
                         END 
                       ; AcqCloseAfterLoad ( ) 

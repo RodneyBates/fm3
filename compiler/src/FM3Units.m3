@@ -212,7 +212,7 @@ MODULE FM3Units
   = BEGIN (*UnitReqKindTag*) 
       CASE Kind OF
       | FM3Base . UnitReqKindTyp . UrkNull => RETURN ""
-      | FM3Base . UnitReqKindTyp . UrkCL => RETURN "command line"  
+      | FM3Base . UnitReqKindTyp . UrkCL => RETURN "command-line-request"  
       | FM3Base . UnitReqKindTyp . UrkExport => RETURN "export"
       | FM3Base . UnitReqKindTyp . UrkImport => RETURN "import" 
       | FM3Base . UnitReqKindTyp . UrkGenActual => RETURN "generic actual"
