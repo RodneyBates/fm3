@@ -18,7 +18,6 @@ MODULE  FM3Compile
 ; IMPORT OSError 
 ; IMPORT Pathname
 ; IMPORT Pickle2 AS Pickle
-; IMPORT PickleStubs (* Only ver2 has this. *)  
 ; IMPORT Rd
 ; IMPORT Stdio
 ; IMPORT Text 
@@ -678,18 +677,20 @@ MODULE  FM3Compile
             , FM3SharedGlobals . FM3FileVersion0
             )
         )
-    ; LPickleWriter
-        := NEW ( Pickle . Writer , wr := LSemWrT , write16BitWidechar := FALSE )
-
     (* sem file hash and src file time are copies brought out front so a
        sem file's relevance can be checked w/o unpickling the whole thing.
     *) 
 
-    ; PickleStubs . OutLongint ( LPickleWriter , UnitTRef ^ . UttSrcFileHashL )
-    ; PickleStubs . OutLongreal ( LPickleWriter , LUnitRef . UntSrcFileTime ) 
+    ; FM3UnsafeUtils . WrPutLongInt ( LSemWrT , UnitTRef ^ . UttSrcFileHashL )
+    ; FM3UnsafeUtils . WrPutLongInt
+        ( LSemWrT
+        , FM3UnsafeUtils . LongRealToLongInt ( UnitTRef ^ . UttSrcFileTime )
+        ) 
 
 (* testing: ; FM3Units . MakeUnitFieldsNull ( LUnitRef ) *)
 
+    ; LPickleWriter
+        := NEW ( Pickle . Writer , wr := LSemWrT , write16BitWidechar := FALSE )
     ; IF FM3Files . FileSuffix ( UnitTRef . UttSrcFilePath ) = Sfx . Sfxi3
       THEN LPickle := LUnitRef 
       ELSE LPickle := NIL (* The UnitTyp is needed only for an interface. *)
@@ -1203,8 +1204,9 @@ MODULE  FM3Compile
       ; TRY 
           UnitTRef ^ . UttSrcFileHashL
             := FM3UnsafeUtils . RdGetLongInt ( AcqFileRdT ) 
-        ; UnitTRef ^ . UttSrcFileTime 
-            := FM3UnsafeUtils . RdGetLongReal ( AcqFileRdT )
+        ; UnitTRef ^ . UttSrcFileTime
+            := FM3UnsafeUtils. LongIntToLongReal
+                 ( FM3UnsafeUtils . RdGetLongInt ( AcqFileRdT ) ) 
             
         EXCEPT
           Thread . Alerted => (*ignore*)

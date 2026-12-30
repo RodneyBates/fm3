@@ -89,8 +89,7 @@ INTERFACE FM3Base
 (* INTEGER hash vales are for small base spaces, e.g. scalars
    and for use in lookups, e.g. dictionaries.
 *)
-; TYPE HashITyp = [ 0 .. 16_FFFFFFFF ]
-; TYPE HashIPackedTyp = BITS 32 FOR HashITyp 
+; TYPE HashITyp = INTEGER 
 ; CONST HashINull = 0 (* Unknown, not a real hash code. *) 
 ; CONST HashIConst = 37 (* For something constant, e.g. NIL. *)
 ; CONST HashINonNull = 19 (* Anything # HashNull, hopefully unlikely. *)

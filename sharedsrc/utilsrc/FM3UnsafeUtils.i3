@@ -12,7 +12,9 @@ INTERFACE FM3UnsafeUtils
    removed, when sizes don't match.
 *) 
 
-; IMPORT Rd 
+; IMPORT Rd
+; IMPORT RTPacking
+; IMPORT Wr 
 
 ; IMPORT File 
 
@@ -35,6 +37,10 @@ INTERFACE FM3UnsafeUtils
 ; PROCEDURE LongIntToLongReal  ( Arg : LONGINT ) : LONGREAL 
 
 ; PROCEDURE LongIntToExtended  ( Arg : LONGINT ) : EXTENDED
+
+; PROCEDURE LocalPacking ( ) : RTPacking . T 
+
+; PROCEDURE WrPutLongInt ( WrT : Wr . T ; Value : LONGINT )
 
 ; PROCEDURE RdGetLongInt ( RdT : Rd . T ) : LONGINT 
 

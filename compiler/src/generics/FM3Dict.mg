@@ -368,7 +368,6 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
       THEN
         (* But internally, HashNull is reserved to denote unoccupied row . *)
         HashIVal := KeyGenformal . Hash ( Key ) 
-
       END (*IF*)
     ; IF DictFixed . DbState = StateTyp . DsHashed
       THEN

@@ -10,7 +10,9 @@ UNSAFE MODULE FM3UnsafeUtils
 
 ; IMPORT Atom 
 ; IMPORT AtomList 
-; IMPORT Rd 
+; IMPORT Rd
+; IMPORT RTPacking
+; IMPORT Wr 
 
 ; IMPORT Compiler
 
@@ -71,7 +73,8 @@ UNSAFE MODULE FM3UnsafeUtils
 
   ; BEGIN
       LOOPHOLE ( LBuffer , LONGINT ) := 0L  
-    ; LOOPHOLE ( ADR ( LBuffer [ LongSkip ] ) , UNTRACED REF LONGREAL ) ^ := Arg 
+    ; LOOPHOLE ( ADR ( LBuffer [ LongSkip ] ) , UNTRACED REF LONGREAL ) ^
+        := Arg 
     ; RETURN LOOPHOLE ( LBuffer , LONGINT ) 
     END LongRealToLongInt 
 
@@ -149,24 +152,87 @@ UNSAFE MODULE FM3UnsafeUtils
     ; RETURN LBuffer  
     END Bytes8ToLongInt
 
-; TYPE Chars8 = ARRAY [ 0 .. 7 ] OF CHAR 
+; TYPE Chars8 = ARRAY [ 0 .. 7 ] OF CHAR
+
+; VAR GLocalPackingInited : BOOLEAN := FALSE
+; VAR GLocalPackingVal : RTPacking . T 
+ 
+(*EXPORTED.*)
+; PROCEDURE LocalPacking ( ) : RTPacking . T 
+
+  = BEGIN (*LocalPacking*)
+      IF NOT GLocalPackingInited
+      THEN
+        GLocalPackingVal := RTPacking . Local ( ) 
+      ; GLocalPackingInited := TRUE 
+      END (*IF*) 
+    END LocalPacking
+
+; PROCEDURE ReverseChars8 ( VALUE In : Chars8 ; VAR (*OUT*) Out : Chars8 )
+
+  = BEGIN (*ReverseChars8*)
+    (* Unrolled reverse bytes. *)
+      Out [ 7 ] := In [ 0 ] 
+    ; Out [ 6 ] := In [ 1 ] 
+    ; Out [ 5 ] := In [ 2 ] 
+    ; Out [ 4 ] := In [ 3 ] 
+    ; Out [ 3 ] := In [ 4 ] 
+    ; Out [ 2 ] := In [ 5 ] 
+    ; Out [ 1 ] := In [ 6 ] 
+    ; Out [ 0 ] := In [ 7 ]
+    END ReverseChars8
+
+(* Regardless of this machine's endianness, always store the bytes 
+   LSB to MSB in the stream.  LE is much more common in the 2020s. 
+*)
+
+; CONST LongLoByte : LONGINT = 16_00000000000000FFL
+; CONST CharFF : CHAR = '\XFF'
+; VAR LittleEndian := LOOPHOLE ( LongLoByte , Chars8 ) [ 0 ] = CharFF 
 
 (*EXPORTED.*)
 ; PROCEDURE RdGetLongInt ( RdT : Rd . T  ) : LONGINT 
 
-  = VAR LResult : LONGINT 
+  = VAR LResultLittle : LONGINT (* Force alignment. *) 
+  ; VAR LResultBig : LONGINT (* Force alignment. *) 
   ; VAR LCharCt : CARDINAL
  
   ; BEGIN (*RdGetLongInt*)
-      LCharCt := Rd . GetSub ( RdT , LOOPHOLE ( LResult , Chars8 ) ) 
+      LCharCt := Rd . GetSub ( RdT , LOOPHOLE ( LResultLittle , Chars8 ) ) 
     ; IF LCharCt # 8
       THEN RAISE Rd . Failure
                    ( AtomList . List1 
-                       ( Atom . FromText ( "Wrong char count" ) ) 
+                       ( Atom . FromText ( "RdGetLongInt, wrong char count" ) ) 
                    )
+      END (*IF*)
+(*  ; IF LOOPHOLE ( LongLoByte , Chars8 ) [ 0 ] = CharFF                     *) 
+    ; IF LittleEndian
+      THEN RETURN LResultLittle
+      ELSE
+        ReverseChars8
+          ( LOOPHOLE ( LResultLittle , Chars8 )
+          , LOOPHOLE ( LResultBig , Chars8 )
+          ) 
+      ; RETURN LResultBig
       END (*IF*) 
-    ; RETURN LResult 
     END RdGetLongInt
+
+(*EXPORTED.*)
+; PROCEDURE WrPutLongInt ( WrT : Wr . T ; Value : LONGINT )
+
+  = VAR LValueBig : LONGINT (* Force alignment. *) 
+ 
+  ; BEGIN (*WrPutLongInt*)
+      IF LittleEndian
+      THEN Wr . PutString ( WrT , LOOPHOLE ( Value , Chars8 ) ) 
+      ELSE
+        ReverseChars8
+          ( LOOPHOLE ( Value , Chars8 )
+          , LOOPHOLE ( LValueBig , Chars8 )
+          ) 
+      ; Wr . PutString ( WrT , LOOPHOLE ( LValueBig , Chars8 ) ) 
+      END (*IF*)
+    END WrPutLongInt
 
 (*EXPORTED.*)
 ; PROCEDURE RdGetLongReal ( RdT : Rd . T  ) : LONGREAL 
@@ -217,7 +283,8 @@ UNSAFE MODULE FM3UnsafeUtils
     END LongRealToBytes8 
 
 ; BEGIN
-    <* ASSERT RealLen = 4 OR RealLen = 8 *> 
+    GLocalPackingInited := FALSE
+  ; <* ASSERT RealLen = 4 OR RealLen = 8 *> 
     <* ASSERT LongLen = 4 OR LongLen = 8 *> 
     <* ASSERT ExtLen = 4 OR ExtLen = 8 *> 
   END FM3UnsafeUtils 
