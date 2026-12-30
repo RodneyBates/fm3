@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2024..2025  Rodney M. Bates.                                    *)
+(* Copyright 2024..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -11,6 +11,8 @@ INTERFACE FM3UnsafeUtils
 (* These are just loopholes, but with left zeros added or
    removed, when sizes don't match.
 *) 
+
+; IMPORT Rd 
 
 ; IMPORT File 
 
@@ -34,12 +36,21 @@ INTERFACE FM3UnsafeUtils
 
 ; PROCEDURE LongIntToExtended  ( Arg : LONGINT ) : EXTENDED
 
+; PROCEDURE RdGetLongInt ( RdT : Rd . T ) : LONGINT 
+
+; PROCEDURE RdGetLongReal ( RdT : Rd . T ) : LONGREAL 
+
 ; TYPE Bytes8Typ = ARRAY [ 0 .. 7 ] OF File . Byte 
 
 ; PROCEDURE Bytes8ToLongInt
     ( VALUE (* This should 8-byte-align Arg. *) Arg : Bytes8Typ ) : LONGINT
 
 ; PROCEDURE LongIntToBytes8 ( Arg : LONGINT ) : Bytes8Typ
+
+; PROCEDURE Bytes8ToLongReal
+    ( VALUE (* This should 8-byte-align Arg. *) Arg : Bytes8Typ ) : LONGREAL
+
+; PROCEDURE LongRealToBytes8 ( Arg : LONGREAL ) : Bytes8Typ
 
 ; END FM3UnsafeUtils 
 .

@@ -1,7 +1,7 @@
  
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2026  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -9,7 +9,8 @@
 INTERFACE FM3Utils
 
 (* CM3 library: *)
-; IMPORT Long 
+; IMPORT Long
+; IMPORT Word 
 ; IMPORT Wr
 
 (* Other libs:*)
@@ -27,23 +28,26 @@ INTERFACE FM3Utils
 ; IMPORT VarArray_Int_Text AS VarArr_Text
 (* TODO: regularize spellings of these vararrays. *) 
 
-; TYPE HashTyp = FM3Base . HashTyp
-; CONST HashNull = FM3Base . HashNull 
+; TYPE HashTyp = FM3Base . HashITyp
+; CONST HashNull = FM3Base . HashINull 
 
 ; PROCEDURE PutHex ( WrT : Wr . T ; Value : INTEGER )
 
-; CONST GroundHash : HashTyp = FM3Base . HashNull   
+; CONST GroundHash : HashTyp = FM3Base . HashINull   
 
-; PROCEDURE ContribToHashL
-    ( VAR (*IN OUT*) Hash : HashTyp ; Contribution : Long . T ) 
-  (* A value of HashNull, altered by a series of ContribToHash*
+; <* INLINE *> PROCEDURE ContribIToHashI
+    ( VAR (*IN OUT*) HashI : FM3Base . HashITyp ; ContributionI : Word . T  ) 
+
+; <* INLINE *> PROCEDURE ContribIToHashL
+    ( VAR (*IN OUT*) HashL : FM3Base . HashLTyp ; ContributionI : Word . T  ) 
+
+; PROCEDURE ContribLToHashI
+    ( VAR (*IN OUT*) HashI : FM3Base . HashITyp ; ContributionL : Long . T ) 
+  (* A value of HashINull, altered by a series of Contrib[IL}ToHashi
      calls is a hash of the contributions.  Assume the order of the
      contributions affects the hash value. *)
 
-; <* INLINE *> PROCEDURE ContribToHashI
-    ( VAR (*IN OUT*) Hash : HashTyp ; Contribution : INTEGER ) 
-
-; PROCEDURE FinalizeHash ( VAR (*IN OUT*) HashVal : FM3Base . HashTyp )
+; PROCEDURE FinalizeHash ( VAR (*IN OUT*) HashVal : FM3Base . HashITyp )
 (* Just make sure it didn't accidentally turn out HashNull. *) 
 
 ; PROCEDURE HashOfText ( Key : TEXT ) : HashTyp 
@@ -54,6 +58,8 @@ INTERFACE FM3Utils
 
 ; CONST HashByteSize = BYTESIZE ( HashTyp )  
 ; TYPE HashCharArrayTyp = ARRAY [ 0 .. HashByteSize - 1 ] OF CHAR 
+
+; PROCEDURE CharsToHash ( Chars : HashCharArrayTyp ) : HashTyp 
 
 ; PROCEDURE HashToChars ( Hash : HashTyp ) : HashCharArrayTyp 
 

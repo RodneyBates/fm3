@@ -1,6 +1,7 @@
+
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2026  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -111,7 +112,7 @@ MODULE FM3Scanner
 ; CONST ScanAttributeDefault = tScanAttribute 
       { Position := tPosition { TopmostLineNo , LeftmostColumnNo } 
       , SaArgValue := 0L 
-      , SaHash := FM3Base . HashNull
+      , SaHash := FM3Base . HashINull
       , SaAtom := FM3Base . AtomNull
       , SaWideChars := NIL 
       , SaChars := NIL 
@@ -437,10 +438,8 @@ MODULE FM3Scanner
         WHILE GTopSsRef . SsCh IN IdentFollowChars 
         DO 
           ContribToFsm ( GTopSsRef . SsCh ) 
-        ; FM3Utils . ContribToHashI 
-            ( (*IN OUT*) ScHash 
-            , VAL ( ORD ( GTopSsRef . SsCh ) , FM3Utils . HashTyp ) 
-            ) 
+        ; FM3Utils . ContribIToHashI 
+            ( (*IN OUT*) ScHash , ORD ( GTopSsRef . SsCh ) ) 
         ; AppendChar ( ScCharVarArr , GTopSsRef . SsCh ) 
         ; NextChar ( ) 
         END (* WHILE *) 
@@ -594,16 +593,14 @@ MODULE FM3Scanner
     = VAR LTok : FM3SrcToks . TokTyp 
 
     ; BEGIN (* Number *) 
-        ScHash := FM3Base . HashNull 
+        ScHash := FM3Base . HashINull 
       ; Attribute . SaAtom := FM3Base . AtomNull (* Overlaid later? *) 
       ; ScCharVarArr := VarArr_Char . New ( NUL , IntRangeTyp { 0 , 64 } ) 
       ; ScWCharVarArr := NIL 
       ; LTok := FM3SrcToks . StkIntLit 
       ; REPEAT 
-          FM3Utils . ContribToHashI 
-            ( (*IN OUT*) ScHash 
-            , VAL ( ORD ( GTopSsRef . SsCh ) , FM3Utils . HashTyp ) 
-            )
+          FM3Utils . ContribIToHashI 
+            ( (*IN OUT*) ScHash , ORD ( GTopSsRef . SsCh ) )
         ; AppendChar ( ScCharVarArr , GTopSsRef . SsCh ) 
         ; NextChar ( ) 
         UNTIL NOT GTopSsRef . SsCh IN SET OF CHAR { '0' .. '9' } 
@@ -611,38 +608,30 @@ MODULE FM3Scanner
       ; CASE GTopSsRef . SsCh
         OF 'L' 
         => LTok := FM3SrcToks . StkLongIntLit 
-        ; FM3Utils . ContribToHashI 
-            ( (*IN OUT*) ScHash 
-            , VAL ( ORD ( GTopSsRef . SsCh ) , FM3Utils . HashTyp ) 
-            )
+        ; FM3Utils . ContribIToHashI 
+            ( (*IN OUT*) ScHash , ORD ( GTopSsRef . SsCh ) )
         ; AppendChar ( ScCharVarArr , GTopSsRef . SsCh ) 
         ; NextChar ( ) 
 
         | '_' 
         => LTok := FM3SrcToks . StkBasedLit 
-        ; FM3Utils . ContribToHashI 
-            ( (*IN OUT*) ScHash 
-            , VAL ( ORD ( GTopSsRef . SsCh ) , FM3Utils . HashTyp ) 
-            )
+        ; FM3Utils . ContribIToHashI 
+            ( (*IN OUT*) ScHash , ORD ( GTopSsRef . SsCh ) )
         ; AppendChar ( ScCharVarArr , GTopSsRef . SsCh ) 
         ; NextChar ( ) 
         ; IF GTopSsRef . SsCh IN DigitChars  
           THEN 
             REPEAT 
-              FM3Utils . ContribToHashI 
-                ( (*IN OUT*) ScHash 
-                , VAL ( ORD ( GTopSsRef . SsCh ) , FM3Utils . HashTyp ) 
-                )
+              FM3Utils . ContribIToHashI 
+                ( (*IN OUT*) ScHash , ORD ( GTopSsRef . SsCh ) )
             ; AppendChar ( ScCharVarArr , GTopSsRef . SsCh ) 
             ; NextChar ( )  
             UNTIL NOT GTopSsRef . SsCh IN DigitChars  
           ; IF  GTopSsRef . SsCh = 'L' 
             THEN 
               LTok := FM3SrcToks . StkLongBasedLit 
-            ; FM3Utils . ContribToHashI 
-                ( (*IN OUT*) ScHash 
-                , VAL ( ORD ( GTopSsRef . SsCh ) , FM3Utils . HashTyp ) 
-                )
+            ; FM3Utils . ContribIToHashI 
+                ( (*IN OUT*) ScHash , ORD ( GTopSsRef . SsCh ) )
             ; AppendChar ( ScCharVarArr , GTopSsRef . SsCh ) 
             ; NextChar ( ) 
             END (*IF*) 
@@ -659,18 +648,13 @@ MODULE FM3Scanner
             *> 
           ELSE
             LTok := FM3SrcToks . StkRealLit 
-          ; FM3Utils . ContribToHashI 
-              ( (*IN OUT*) ScHash 
-              , VAL ( ORD ( '.' ) , FM3Utils . HashTyp ) 
-              )
+          ; FM3Utils . ContribIToHashI ( (*IN OUT*) ScHash , ORD ( '.' ) )
           ; AppendChar ( ScCharVarArr , '.' ) 
           ; IF GTopSsRef . SsCh IN SET OF CHAR { '0' .. '9' } 
             THEN 
               REPEAT 
-                FM3Utils . ContribToHashI 
-                  ( (*IN OUT*) ScHash 
-                  , VAL ( ORD ( GTopSsRef . SsCh ) , FM3Utils . HashTyp ) 
-                  )
+                FM3Utils . ContribIToHashI 
+                  ( (*IN OUT*) ScHash , ORD ( GTopSsRef . SsCh ) )
               ; AppendChar ( ScCharVarArr , GTopSsRef . SsCh ) 
               ; NextChar ( ) 
               UNTIL NOT GTopSsRef . SsCh IN SET OF CHAR { '0' .. '9' } 
@@ -689,28 +673,22 @@ MODULE FM3Scanner
             ELSIF GTopSsRef . SsCh IN SET OF CHAR { 'X' , 'x' }
             THEN LTok := FM3SrcToks . StkExtendedLit 
             END (*IF*) 
-          ; FM3Utils . ContribToHashI 
-               ( (*IN OUT*) ScHash 
-               , VAL ( ORD ( GTopSsRef . SsCh ) , FM3Utils . HashTyp ) 
-               )
+          ; FM3Utils . ContribIToHashI 
+               ( (*IN OUT*) ScHash  , ORD ( GTopSsRef . SsCh ) )
           ; AppendChar ( ScCharVarArr , GTopSsRef . SsCh ) 
           ; NextChar ( ) 
           ; IF GTopSsRef . SsCh IN SET OF CHAR { '+' , '-' }  
             THEN 
-               FM3Utils . ContribToHashI 
-                 ( (*IN OUT*) ScHash 
-                 , VAL ( ORD ( GTopSsRef . SsCh ) , FM3Utils . HashTyp ) 
-                 )
+               FM3Utils . ContribIToHashI 
+                 ( (*IN OUT*) ScHash , ORD ( GTopSsRef . SsCh ) )
             ; AppendChar ( ScCharVarArr , GTopSsRef . SsCh ) 
             ; NextChar ( ) 
             END (* IF *) 
           ; IF GTopSsRef . SsCh IN SET OF CHAR { '0' .. '9' } 
             THEN 
               REPEAT 
-                FM3Utils . ContribToHashI 
-                  ( (*IN OUT*) ScHash 
-                  , VAL ( ORD ( GTopSsRef . SsCh ) , FM3Utils . HashTyp ) 
-                  )
+                FM3Utils . ContribIToHashI 
+                  ( (*IN OUT*) ScHash , ORD ( GTopSsRef . SsCh ) )
               ; AppendChar ( ScCharVarArr , GTopSsRef . SsCh ) 
               ; NextChar ( ) 
               UNTIL NOT GTopSsRef . SsCh IN SET OF CHAR { '0' .. '9' } 
@@ -959,7 +937,7 @@ MODULE FM3Scanner
         END (*IF*) 
       ; Attribute . SaWCh := LWCh 
       ; Attribute . SaArgValue := VAL ( ORD ( Attribute . SaWCh ) , LONGINT )
-      ; Attribute . SaHash := VAL ( ORD ( LWCh ) , FM3Base . HashTyp )   
+      ; Attribute . SaHash := VAL ( ORD ( LWCh ) , FM3Base . HashITyp )   
       ; Attribute . SaAtom := ORD ( LWCh )  
       ; IF NOT LineCharExists
                  ( "No closing quote on " , Wide , Text := FALSE
@@ -988,7 +966,7 @@ MODULE FM3Scanner
     ; VAR LCharVal : CHAR 
 
     ; BEGIN (* TextLit *) 
-        ScHash := FM3Base . HashNull 
+        ScHash := FM3Base . HashINull 
       ; ScCharVarArr := VarArr_Char . New ( NUL , IntRangeTyp { 0 , 200 } ) 
       ; ScWCharVarArr := NIL 
       ; NextChar ( ) (* Consume the opening double quote. *) 
@@ -1026,10 +1004,7 @@ MODULE FM3Scanner
             LCharVal := GTopSsRef . SsWCh 
           ; NextChar ( ) 
           END (*IF*) 
-        ; FM3Utils . ContribToHashI 
-            ( (*IN OUT*) ScHash 
-            , VAL ( ORD ( LCharVal ) , FM3Utils . HashTyp ) 
-            )
+        ; FM3Utils . ContribIToHashI ( (*IN OUT*) ScHash , ORD ( LCharVal ) )
         ; AppendChar ( ScCharVarArr , LCharVal ) 
         END (*LOOP*) 
 
@@ -1054,7 +1029,7 @@ MODULE FM3Scanner
     = VAR LWCharVal : WIDECHAR 
 
     ; BEGIN (* WideTextLit *) 
-        ScHash := FM3Base . HashNull 
+        ScHash := FM3Base . HashINull 
       ; ScCharVarArr := NIL 
       ; ScWCharVarArr 
           := VarArr_WChar . New ( WNUL , IntRangeTyp { 0 , 200 } ) 
@@ -1076,10 +1051,7 @@ MODULE FM3Scanner
             LWCharVal := GTopSsRef . SsWCh 
           ; NextChar ( ) 
           END (*IF*) 
-        ; FM3Utils . ContribToHashI 
-            ( (*IN OUT*) ScHash 
-            , VAL ( ORD ( LWCharVal ) , FM3Utils . HashTyp ) 
-            ) 
+        ; FM3Utils . ContribIToHashI ( (*IN OUT*) ScHash , ORD ( LWCharVal ) ) 
         ; AppendWChar ( ScWCharVarArr , LWCharVal ) 
         END (*LOOP*) 
 
@@ -1159,7 +1131,7 @@ MODULE FM3Scanner
           IF GTopSsRef . SsWCh = WEOF 
           THEN 
             Attribute . SaTok := FM3SrcToks . StkEOF 
-          ; Attribute . SaHash := FM3Utils . HashNull  
+          ; Attribute . SaHash := FM3Base . HashINull  
           ; RETURN FM3SrcToks . StkEOF 
           ELSIF GTopSsRef . SsWCh > WLastOfChar 
           THEN 
@@ -1192,15 +1164,12 @@ MODULE FM3Scanner
             WideTextLit ( )
           ELSE (* An identifier starting with w or W. *)
             Attribute . SaWCh := WNUL  
-          ; ScHash := FM3Base . HashNull 
+          ; ScHash := FM3Base . HashINull 
           ; ScCharVarArr := VarArr_Char . New ( NUL , IntRangeTyp { 0 , 128 } ) 
           ; ScWCharVarArr := NIL 
           ; StartIdent ( ) 
           ; ContribToFsm ( ScCh ) (* The 'w' or 'W'. *)  
-          ; FM3Utils . ContribToHashI 
-              ( (*IN OUT*) ScHash 
-              , VAL ( ORD ( ScCh ) , FM3Utils . HashTyp ) 
-              )  
+          ; FM3Utils . ContribIToHashI ( (*IN OUT*) ScHash , ORD ( ScCh ) )  
           ; VarArr_Char . Assign ( ScCharVarArr , 0 , ScCh ) 
           ; IdentSuffix ( ) 
           END (*IF*)
@@ -1208,7 +1177,7 @@ MODULE FM3Scanner
         | 'a' .. 'v' , 'x' .. 'z' , 'A' .. 'V' , 'X' .. 'Z' 
           (* Other identifier. *) 
         => Attribute . SaWCh := WNUL  
-        ; ScHash := FM3Base . HashNull 
+        ; ScHash := FM3Base . HashINull 
         ; ScCharVarArr := VarArr_Char . New ( NUL , IntRangeTyp { 0 , 128 } ) 
         ; ScWCharVarArr := NIL 
         ; StartIdent ( ) 
@@ -1380,8 +1349,8 @@ MODULE FM3Scanner
      (* ELSE Can't happen.  (Other values ruled out earlier). *)  
         END (* CASE *)
         
-      ; FM3Utils . ContribToHashI
-          ( (*IN OUT*) Attribute . SaHash , Attribute . SaTok ) 
+      ; FM3Utils . ContribIToHashI
+          ( (*IN OUT*) Attribute . SaHash , ORD ( Attribute . SaTok ) ) 
 
       ; IF Attribute . SaTok = FM3SrcToks . StkClosePragma
            AND GTopSsRef ^ . SsPragmaDepth = 0
@@ -1396,10 +1365,9 @@ MODULE FM3Scanner
           (* So we won't go negative at the top of the loop. *)
         ELSIF GTopSsRef ^ . SsPragmaDepth = 0
         THEN (* We're not inside a pragma. *) 
-          FM3Utils . ContribToHashI 
-             ( (*IN OUT*)
-               GTopSsRef . SsUnitTRef ^ . UttSrcFileHash
-             , VAL ( ORD ( Attribute . SaHash ) , FM3Utils . HashTyp ) 
+          FM3Utils . ContribIToHashL 
+             ( (*IN OUT*) GTopSsRef . SsUnitTRef ^ . UttSrcFileHashL
+             , Attribute . SaHash 
              ) 
         ; RETURN Attribute . SaTok
         ELSIF GTopSsRef ^ . SsPragmaDepth = 1
@@ -1407,10 +1375,9 @@ MODULE FM3Scanner
                     OR Attribute . SaTok = FM3SrcToks . StkPragmaId
                   )
         THEN (* Closing delimiter of a not-nested pragma. *) 
-          FM3Utils . ContribToHashI 
-             ( (*IN OUT*)
-               GTopSsRef . SsUnitTRef ^ . UttSrcFileHash
-             , VAL ( ORD ( Attribute . SaHash ) , FM3Utils . HashTyp ) 
+          FM3Utils . ContribIToHashL 
+             ( (*IN OUT*) GTopSsRef . SsUnitTRef ^ . UttSrcFileHashL
+             , Attribute . SaHash 
              )
         ; FM3Utils . FinalizeHash ( (*IN OUT*) Attribute . SaHash ) 
         ; RETURN Attribute . SaTok

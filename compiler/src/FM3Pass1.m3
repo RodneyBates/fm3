@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2024..2026  Rodney M. Bates.                                    *)
+(* Copyright 2024..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -2650,7 +2650,7 @@ MODULE FM3Pass1
           FM3Dict_Int_Int . InsertFixed
             ( ScopeRef ^ . ScpDeclDict
             , DeclIdAtomI
-            , FM3Base . HashNull
+            , FM3Base . HashINull
             , SrtDeclNo
             )
         ; INC ( SrtDeclNo ) 

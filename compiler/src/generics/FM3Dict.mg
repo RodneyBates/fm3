@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2026  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -9,7 +9,9 @@
 GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
 
 (* KeyGenformal declares:
-     Compare: a compare procedure on T, of type FM3Base . CompareTyp. 
+     Compare: a compare procedure on KeyGenFormal.T, returning
+              type FM3Base . CompareTyp.
+     Hash: a hash function on KeyGenFormal.T, returning FM3Base . HashITyp.
 
    ValueGenformal declares nothing.
 
@@ -30,7 +32,7 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
 
 ; TYPE RowTyp
   = RECORD
-      RowHashVal : FM3Base . HashTyp := FM3Utils . HashNull
+      RowHashIVal : FM3Base . HashITyp := FM3Base . HashINull
       (* Which means this row is empty. *)  
     ; RowKey : KeyTyp
     ; RowValue : ValueTyp 
@@ -42,7 +44,6 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
     = BRANDED BaseTypBrand 
       OBJECT
         DbTableRef : REF ARRAY OF RowTyp := NIL 
-      ; DbHashValBitsize : INTEGER := 0  
       ; DbOccupiedCt : INTEGER := 0 
       ; DbState := StateTyp . DsUnsorted
       END (*T*)
@@ -75,12 +76,12 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
 (* Sizes are count of rows.  Any extra space needed by
    the internal data structure will be added internally. *)
 
-(* You can use a hash function of your choice, but all HashVal values passed
+(* You can use a hash function of your choice, but all HashIVal values passed
    to a given dictionary instance must be computed from the adjacent value
    of Key by the HashFunc supplied to New* when creating the dictionary. *)
 
-(* If the hash pseudo-value FM3Utils.HashNull is provided along with a Key,
-   the hash value will be computed internally using KeyGenFormal.Hash. *) 
+(* If the hash pseudo-value FM3Base.HashINull is provided along with a Key,
+   the hash value will be computed internally using KeyGenFormal.HashI. *) 
 
 (*EXPORTED:*)
 ; PROCEDURE NewGrowable ( InitKeyCt : INTEGER ) : GrowableTyp 
@@ -95,7 +96,6 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
     ; LTableNumber := InitKeyCt + InitKeyCt DIV 3 (* Not over 3/4 full. *) 
     ; LTableNumber := FM3Primes . NextLargerOrEqualPrime ( LTableNumber )
     ; LNew . DbTableRef := NEW ( REF ARRAY OF RowTyp , LTableNumber )
-    ; LNew . DbHashValBitsize := BITSIZE ( FM3Base . HashTyp )  
     ; LNew . DbOccupiedCt := 0
     ; LNew . DbState := StateTyp . DsHashed
     ; RETURN LNew 
@@ -105,7 +105,7 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
 ; PROCEDURE InsertGrowable 
     ( DictGrowable : GrowableTyp  
     ; Key : KeyTyp  
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; Value : ValueTyp
     ; VAR (*OUT*) OldValue : ValueTyp
       (* ^Meaningful IFF InsertGrowable returns TRUE. *) 
@@ -120,15 +120,15 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
      in here.  *) 
 
   = BEGIN
-      IF HashVal = FM3Utils.HashNull (* Not supplied by caller. *) 
+      IF HashIVal = FM3Base . HashINull (* Not supplied by caller. *) 
       THEN (* But internally, HashNull is reserved to denote unoccupied row . *)
-        HashVal := KeyGenformal . Hash ( Key ) 
+        HashIVal := KeyGenformal . Hash ( Key ) 
       END (*IF*)
     ; RETURN
         HashInsert
           ( NARROW ( DictGrowable , DictBaseTyp )
           , Key
-          , HashVal 
+          , HashIVal 
           , Value
           , (*OUT*) OldValue
           , DoUpdate
@@ -138,7 +138,7 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
 ; PROCEDURE HashInsert
     ( DictBase : DictBaseTyp  
     ; Key : KeyTyp  
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; Value : ValueTyp
     ; VAR (*OUT*) OldValue : ValueTyp
       (* ^Meaningful IFF InsertGrowable returns TRUE. *) 
@@ -147,8 +147,8 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
          Otherwise, leave the value unchanged. *) 
     )
   : BOOLEAN (* Key was already present. *)
-  RAISES { Error } 
-
+  RAISES { Error }
+  
   = VAR LTableNumber : INTEGER
   ; VAR LProbe , LOrigProbe : INTEGER
   ; VAR LSkip : INTEGER
@@ -156,24 +156,24 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
 
   ; BEGIN
       LTableNumber := NUMBER ( DictBase . DbTableRef ^ ) 
-    ; LOrigProbe := HashVal MOD LTableNumber 
+    ; LOrigProbe := HashIVal MOD LTableNumber 
       (* 0 <= LOrigProbe < LTableNumber. *) 
     ; LProbe := LOrigProbe 
-    ; LSkip := HashVal MOD ( LTableNumber - 1 ) + 1
+    ; LSkip := HashIVal MOD ( LTableNumber - 1 ) + 1
       (* 0 < LSkip < LTableNumber - 1,
          so LSkip MOD LTableNumber  (Which is prime) # 0 *) 
     ; LOOP
         WITH WRow = DictBase . DbTableRef ^ [ LProbe ]
-        DO IF WRow . RowHashVal = FM3Utils.HashNull (* A free slot. *)
+        DO IF WRow . RowHashIVal = FM3Base . HashINull (* A free slot. *)
           THEN (* Fill it. *)
-            WRow . RowHashVal := HashVal
+            WRow . RowHashIVal := HashIVal
           ; WRow . RowKey := Key
           ; WRow . RowValue := Value 
           ; INC ( DictBase . DbOccupiedCt ) 
           ; GrowHash ( DictBase ) 
           ; LResult := FALSE
           ; EXIT 
-          ELSIF HashVal = WRow . RowHashVal
+          ELSIF HashIVal = WRow . RowHashIVal
                 AND KeyGenformal . Compare ( WRow . RowKey , Key ) = CmpEQ
           THEN (* Found it. *)
             OldValue := WRow . RowValue 
@@ -209,13 +209,13 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
 
     ; FOR RI := 0 TO LAST ( FromTableRef ^ )
       DO WITH WOldRow = FromTableRef ^ [ RI ] 
-        DO IF WOldRow . RowHashVal # FM3Utils.HashNull (* Row is occupied. *) 
+        DO IF WOldRow . RowHashIVal # FM3Base . HashINull (* Row is occupied. *) 
           THEN 
             LDuplicate 
               := HashInsert
                    ( DictBase 
                    , WOldRow . RowKey
-                   , WOldRow . RowHashVal
+                   , WOldRow . RowHashIVal
                    , WOldRow . RowValue
                    , (*OUT*) LJunkValue
                    , DoUpdate := FALSE
@@ -251,7 +251,7 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
 ; PROCEDURE LookupGrowable 
     ( DictGrowable : GrowableTyp
     ; Key : KeyTyp 
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; VAR (*OUT*) Value : ValueTyp 
     )
   : BOOLEAN (* Was found. *)
@@ -261,23 +261,23 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
      in here.  *) 
 
   = BEGIN
-      IF HashVal = FM3Utils.HashNull (* Not supplied by caller. *) 
+      IF HashIVal = FM3Base . HashINull (* Not supplied by caller. *) 
       THEN (* But internally, HashNull is reserved to denote unoccupied row . *)
-        HashVal := KeyGenformal . Hash ( Key ) 
+        HashIVal := KeyGenformal . Hash ( Key ) 
       END (*IF*)
     ; RETURN HashLookup
-        ( NARROW ( DictGrowable , DictBaseTyp ) , Key , HashVal , Value ) 
+        ( NARROW ( DictGrowable , DictBaseTyp ) , Key , HashIVal , Value ) 
     END LookupGrowable 
 
 ; PROCEDURE HashLookup
     ( DictBase : DictBaseTyp 
     ; Key : KeyTyp 
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; VAR (*OUT*) Val : ValueTyp 
     )
   : BOOLEAN (* Was found. *)
   RAISES { Error } 
-  (* PRE: HashVal # FM3Utils.HashNull. *) 
+  (* PRE: HashIVal # FM3Base . HashINull. *) 
   (* This requires that DictBase actually point to a hashed dictionary, even
      though it might have been created as Fixed.  Callers must insure this. *) 
 
@@ -288,21 +288,21 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
   ; BEGIN
       LTableNumber := NUMBER ( DictBase . DbTableRef ^ ) 
     ; LOrigProbe
-        := VAL ( HashVal MOD VAL ( LTableNumber , FM3Base . HashTyp ) , INTEGER ) 
+        := VAL ( HashIVal MOD VAL ( LTableNumber , FM3Base . HashITyp ) , INTEGER ) 
       (* 0 <= LOrigProbe < LTableNumber. *) 
     ; LProbe := LOrigProbe 
     ; LSkip
-        := VAL ( HashVal MOD VAL ( LTableNumber - 1 , FM3Base . HashTyp )
+        := VAL ( HashIVal MOD VAL ( LTableNumber - 1 , FM3Base . HashITyp )
                , INTEGER
                ) + 1  
       (* 0 < LSkip < LTableNumber - 1,
          so LSkip MOD LTableNumber (Which is prime) # 0 *) 
     ; LOOP
         WITH WRow = DictBase . DbTableRef ^ [ LProbe ]
-        DO IF WRow . RowHashVal = FM3Utils.HashNull
+        DO IF WRow . RowHashIVal = FM3Base . HashINull
               (* A free slot, key not present. *)
           THEN RETURN FALSE 
-          ELSIF HashVal = WRow . RowHashVal
+          ELSIF HashIVal = WRow . RowHashIVal
                 AND KeyGenformal . Compare ( WRow . RowKey , Key ) = CmpEQ
           THEN (* Found it. *)
             Val := WRow . RowValue 
@@ -346,7 +346,6 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
       ; LNew . DbOccupiedCt := 0
       ; LNew . DbState := StateTyp . DsHashed  
       END (*IF*)
-    ; LNew . DbHashValBitsize := BITSIZE ( FM3Base . HashTyp )   
     ; LNew . DbTableRef := NEW ( REF ARRAY OF RowTyp , LTableNumber )
     ; RETURN LNew 
     END NewFixed 
@@ -355,20 +354,20 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
 ; PROCEDURE InsertFixed 
     ( DictFixed : FixedTyp  
     ; Key : KeyTyp  
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; Value : ValueTyp
     )
   RAISES { Error } 
-  (* PRE: HashVal # FM3Utils.HashNull. *) 
+  (* PRE: HashIVal # FM3Base . HashINull. *) 
 
   = VAR LOldValue : ValueTyp
   ; VAR LFound : BOOLEAN
 
   ; BEGIN
-      IF HashVal = FM3Utils.HashNull (* Not supplied by caller. *) 
+      IF HashIVal = FM3Base . HashINull (* Not supplied by caller. *) 
       THEN
         (* But internally, HashNull is reserved to denote unoccupied row . *)
-        HashVal := KeyGenformal . Hash ( Key ) 
+        HashIVal := KeyGenformal . Hash ( Key ) 
 
       END (*IF*)
     ; IF DictFixed . DbState = StateTyp . DsHashed
@@ -376,7 +375,7 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
         LFound := HashInsert
           ( DictFixed
           , Key
-          , HashVal 
+          , HashIVal 
           , Value
           , (*OUT*) LOldValue
           , DoUpdate := FALSE
@@ -389,14 +388,14 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
         END (*IF*) 
       ELSIF DictFixed . DbState # StateTyp . DsUnsorted 
       THEN RAISE Error ( "Lookup in fixed dictionary after FinalizeFixed.")
-      ELSE SortedTableInsert ( DictFixed , Key , HashVal , Value ) 
+      ELSE SortedTableInsert ( DictFixed , Key , HashIVal , Value ) 
       END (*IF*) 
     END InsertFixed
 
 ; PROCEDURE SortedTableInsert
     ( DictFixed : FixedTyp 
     ; Key : KeyTyp  
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; Value : ValueTyp
     )
   RAISES { Error }
@@ -426,7 +425,7 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
          only 2 instead of 3 assignments.
       *)  
         LEmptySs := DictFixed . DbOccupiedCt
-      ; LOrphanRow . RowHashVal := HashVal
+      ; LOrphanRow . RowHashIVal := HashIVal
       ; LOrphanRow . RowKey := Key
       ; LOrphanRow . RowValue := Value
       ; LOOP (* Bubble up. *)
@@ -543,7 +542,7 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
 ; PROCEDURE LookupFixed  
     ( DictFixed : FixedTyp
     ; Key : KeyTyp 
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; VAR (*OUT*) Val : ValueTyp 
     )
   : BOOLEAN (* Was found. *)
@@ -556,9 +555,9 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
       IF DictFixed . DbState = StateTyp . DsUnsorted 
       THEN RAISE Error ( "Lookup in fixed dictionary before FinalizeFixed." ) 
       END (*IF*)
-    ; IF HashVal = FM3Utils.HashNull (* Not supplied by caller. *) 
+    ; IF HashIVal = FM3Base . HashINull (* Not supplied by caller. *) 
       THEN (* But internally, HashNull is reserved to denote unoccupied row . *)
-        HashVal := KeyGenformal . Hash ( Key ) 
+        HashIVal := KeyGenformal . Hash ( Key ) 
         
       END (*IF*) 
 
@@ -567,7 +566,7 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
         RETURN HashLookup
           ( NARROW ( DictFixed , DictBaseTyp ) 
           , Key 
-          , HashVal 
+          , HashIVal 
           , (*OUT*) Val 
           ) 
 
@@ -608,9 +607,9 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
     ; FOR RI := 0 TO LTableNumber - 1
       DO 
         Wr . PutText ( LTextWrT , Fmt . Int ( RI ) ) 
-      ; Wr . PutText ( LTextWrT , " HashVal = " ) 
+      ; Wr . PutText ( LTextWrT , " HashIVal = " ) 
       ; Wr . PutText
-          ( LTextWrT , Fmt . Int ( DictBase . DbTableRef ^ [ RI ] . RowHashVal )
+          ( LTextWrT , Fmt . Int ( DictBase . DbTableRef ^ [ RI ] . RowHashIVal )
       ; Wr . PutText ( LTextWrT , " Key = " ) 
       ; Wr . PutText 
           ( LTextWrT , KeyImage ( DictBase . DbTableRef ^ [ RI ] . Key ) )
@@ -644,7 +643,7 @@ GENERIC MODULE FM3Dict ( KeyGenformal , ValueGenformal )
         LRuleNo := 0 
       ; FOR RI := 0 TO LAST ( Dict . DbTableRef ^ ) 
         DO WITH WElem = Dict . DbTableRef ^ [ RI ] 
-          DO IF WElem . RowHashVal # FM3Utils.HashNull 
+          DO IF WElem . RowHashIVal # FM3Base . HashINull 
             THEN 
               Visit ( LRuleNo , WElem . RowKey , WElem . RowValue )   
             ; INC ( LRuleNo ) 

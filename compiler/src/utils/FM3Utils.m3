@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2026  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -36,7 +36,7 @@ MODULE FM3Utils
 
 ; TYPE IntRangeTyp = IntRanges . RangeTyp
 
-; CONST ShiftFactorL = 7 
+; CONST ShiftFactorL = 7 (* Use on long hashes. *) 
 ; CONST ShiftFactorI = 3 
 
 (* EXPORTED: *) 
@@ -56,47 +56,59 @@ MODULE FM3Utils
     END PutHex 
 
 (*EXPORTED:*)
-; PROCEDURE ContribToHashL
-    ( VAR (*IN OUT*) Hash : HashTyp ; Contribution : Long . T ) 
-  (* A value of HashNull, altered by a series of ContribToHash
+; <* INLINE *> PROCEDURE ContribIToHashI
+    ( VAR (*IN OUT*) HashI : FM3Base . HashITyp ; ContributionI : Word . T  ) 
+
+  = VAR LResultI : FM3Base . HashITyp
+
+  ; BEGIN (*ContribIToHashI*)
+      LResultI 
+        := Word . Xor
+             ( Word . Shift ( HashI , ShiftFactorI ) , ContributionI )
+    ; HashI := LResultI 
+    END ContribIToHashI
+
+(*EXPORTED:*)
+; <* INLINE *> PROCEDURE ContribIToHashL
+    ( VAR (*IN OUT*) HashL : FM3Base . HashLTyp ; ContributionI : Word . T  ) 
+
+  = VAR LResultL : FM3Base . HashLTyp
+
+  ; BEGIN (*ContribIToHashL*)
+      LResultL 
+        := Long . Xor
+             ( Long . Shift ( HashL , ShiftFactorL )
+             , VAL ( ContributionI , Long . T ) 
+             )
+    ; HashL := LResultL
+    END ContribIToHashL
+
+(*EXPORTED:*)
+; PROCEDURE ContribLToHashI
+    ( VAR (*IN OUT*) HashI : FM3Base . HashITyp ; ContributionL : Long . T ) 
+  (* A value of HashINull, altered by a series of Contrib[IL}ToHashi
      calls is a hash of the contributions.  Assume the order of the
      contributions affects the hash value. *)
 
-  = VAR LUpperL , LLowerL , LXorL : Long . T 
-  ; VAR LContributionI : Word . T
-  ; VAR LResult : HashTyp
+  = VAR LResultI : FM3Base . HashITyp
 
-  ; BEGIN
-      LUpperL := Long . RightShift ( Contribution , 32 )
-    ; LLowerL := Long . And ( Contribution , 16_00000000FFFFFFFFL )
-    ; LXorL := Long . Xor ( LUpperL , LLowerL )
-    ; LContributionI := VAL ( ORD ( LXorL ) , Word . T ) 
-    ; LResult
-        := Word . Xor ( Word . Shift ( Hash , ShiftFactorI ) , LContributionI )
-    ; Hash := LResult 
-    END ContribToHashL
-
-(*EXPORTED:*)
-; <* INLINE *> PROCEDURE ContribToHashI
-    ( VAR (*IN OUT*) Hash : HashTyp ; Contribution : Word . T  ) 
-
-  = VAR LResult : HashTyp
-
-  ; BEGIN
-      LResult 
+  ; BEGIN (*ContribLToHashI*)
+      LResultI
         := Word . Xor
-             ( Word . Shift ( Hash , ShiftFactorI ) , Contribution )
-    ; Hash := LResult 
-    END ContribToHashI
+             ( Word . Shift ( HashI , ShiftFactorI )
+             , FM3SharedUtils . HashI ( ContributionL )
+             )
+    ; HashI := LResultI 
+    END ContribLToHashI
 
 (*EXPORTED.*)
 ; <* INLINE *>
-  PROCEDURE FinalizeHash ( VAR (*IN OUT*) HashVal : FM3Base . HashTyp )
+  PROCEDURE FinalizeHash ( VAR (*IN OUT*) HashVal : FM3Base . HashITyp )
 (* Just make sure it didn't accidentally turn out HashNull. *) 
 
   = BEGIN (*FinalizeHash*)
-      IF HashVal = FM3Base . HashNull
-      THEN HashVal := FM3Base . HashNonNull (* Anything else. *)
+      IF HashVal = FM3Base . HashINull
+      THEN HashVal := FM3Base . HashINonNull (* Anything else. *)
       END (*IF*) 
     END FinalizeHash
 
@@ -107,17 +119,15 @@ MODULE FM3Utils
   ; VAR LLength : CARDINAL 
 
   ; BEGIN
-      LResult := FM3Base . HashNull
+      LResult := FM3Base . HashINull
     ; LLength := Text . Length ( Key )
     ; FOR RI := 0 TO LLength - 1
       DO
-        ContribToHashI
-          ( (*IN OUT*) LResult
-          , VAL ( ORD ( Text . GetWideChar ( Key , RI ) ) , HashTyp )
-          )  
+        ContribIToHashI
+          ( (*IN OUT*) LResult , ORD ( Text . GetWideChar ( Key , RI ) ) )  
       END (*FOR*)
-    ; IF LResult = FM3Base . HashNull
-      THEN LResult := FM3Base . HashConst
+    ; IF LResult = FM3Base . HashINull
+      THEN LResult := FM3Base . HashIConst
       END (*IF*)
     ; FinalizeHash ( LResult ) 
     ; RETURN LResult 
@@ -130,15 +140,14 @@ MODULE FM3Utils
   ; VAR LLength : CARDINAL 
 
   ; BEGIN
-      LResult := FM3Base . HashNull
+      LResult := FM3Base . HashINull
     ; LLength := NUMBER ( Key ^ )
     ; FOR RI := 0 TO LLength - 1
       DO
-        ContribToHashI
-          ( (*IN OUT*) LResult , VAL ( ORD ( Key ^ [ RI ] ) , HashTyp ) )  
+        ContribIToHashI ( (*IN OUT*) LResult , ORD ( Key ^ [ RI ] ) )  
       END (*FOR*) 
-    ; IF LResult = FM3Base . HashNull
-      THEN LResult := FM3Base . HashConst
+    ; IF LResult = FM3Base . HashINull
+      THEN LResult := FM3Base . HashIConst
       END (*IF*) 
     ; FinalizeHash ( LResult ) 
     ; RETURN LResult 
@@ -151,15 +160,14 @@ MODULE FM3Utils
   ; VAR LLength : CARDINAL 
 
   ; BEGIN
-      LResult := FM3Base . HashNull
+      LResult := FM3Base . HashINull
     ; LLength := NUMBER ( Key ^ )
     ; FOR RI := 0 TO LLength - 1
       DO
-        ContribToHashI
-          ( (*IN OUT*) LResult , VAL ( ORD ( Key ^ [ RI ] ) , HashTyp ) )  
+        ContribIToHashI ( (*IN OUT*) LResult , ORD ( Key ^ [ RI ] ) ) 
       END (*FOR*)
-    ; IF LResult = FM3Base . HashNull
-      THEN LResult := FM3Base . HashConst
+    ; IF LResult = FM3Base . HashINull
+      THEN LResult := FM3Base . HashIConst
       END (*IF*) 
     ; FinalizeHash ( LResult ) 
     ; RETURN LResult 

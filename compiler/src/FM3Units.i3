@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2026  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -32,7 +32,7 @@ INTERFACE FM3Units
          = { UkNull
            , UkInterface
            , UkGenInterface
-           , UkInstInterface
+           , UkInstInterface 
            , UkModule
            , UkGenModule
            , UkInstModule
@@ -78,7 +78,13 @@ INTERFACE FM3Units
       ; UntUnitIdentPos : FM3Base . tPosition := FM3Base . PositionNull 
       ; UntBuildDirPath : TEXT := NIL 
       (* ^Same for pass1 output, patch stack, and pass2 output files. *)
-      ; UntSrcTime : Time . T := FIRST ( Time . T ) 
+      
+      (* UntSrcFileHashL and UntSrcFileTim duplicate similarly-named fields
+         of UnitTTyp, because, at times, only one of the two exists.
+      *) 
+      ; UntSrcFileHashL : FM3Base . HashLTyp := FM3Base . HashLNull 
+      ; UntSrcFileTime : Time . T := FIRST ( Time . T )
+        (* ^Modification time of source file this unit was compiled from. *)
 
       ; UntPassNosDisAsmed : FM3CLOptions . PassNoSetTyp
           := FM3CLOptions . PassNoSetEmpty 
@@ -224,10 +230,16 @@ INTERFACE FM3Units
          latter outlives the former (When written out), so each needs its
          own copy of the SrcFilePath.
       *) 
-      ; UttSrcFileTime : Time . T := FIRST ( Time . T )
       ; UttSrcUniRdT : UniRd . T := NIL 
       ; UttLogWrT : Wr . T := NIL
-      ; UttSrcFileHash : FM3Utils . HashTyp := FM3Utils . HashNull 
+      
+      (* UttSrcFileHashL and UttSrcFileTime duplicate similarly-named fields
+         of UnitTyp, because, at times, only one of the two exists. UnitTTyp 
+         record holds them temporarily before reading entire sem file pickle.
+      *) 
+      ; UttSrcFileHashL : FM3Base . HashLTyp := FM3Base . HashLNull 
+      ; UttSrcFileTime : Time . T := FIRST ( Time . T )
+
       ; UttPatchStackSimpleName : TEXT := NIL
       ; UttPatchStackRdBack : RdBackFile . T := NIL
       ; UttMaxPatchStackDepth : LONGINT := 0L

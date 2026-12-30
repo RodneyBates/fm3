@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2025  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -16,7 +16,8 @@ MODULE FM3SharedUtils
 ; IMPORT File 
 ; IMPORT FileRd
 ; IMPORT Fmt 
-; IMPORT FS 
+; IMPORT FS
+; IMPORT Long 
 ; IMPORT OSError
 ; IMPORT Params 
 ; IMPORT Pathname AS Libm3Pathname
@@ -747,11 +748,26 @@ MODULE FM3SharedUtils
     END LoadSets   
 
 (*EXPORTED*) 
-; PROCEDURE IntHash ( Val : INTEGER ) : FM3Base . HashTyp
+; PROCEDURE IntHashI ( Val : INTEGER ) : FM3Base . HashITyp
 
   = BEGIN
-      RETURN VAL ( Val * 13 , FM3Base . HashTyp ) 
-    END IntHash
+      RETURN VAL ( Val * 13 , FM3Base . HashITyp ) 
+    END IntHashI
+
+(*EXPORTED.*)
+; PROCEDURE HashI ( HashLVal : FM3Base . HashLTyp ) : FM3Base . HashITyp
+  (* Reduce a 64-bit hash value to a 32-bit one. *) 
+
+  = VAR LUpperL , LLowerL , LXorL : FM3Base . HashLTyp  
+  ; VAR LHashIVal : FM3Base . HashITyp 
+
+  ; BEGIN (*HashI*)
+      LUpperL := Long . RightShift ( HashLVal , 32 )
+    ; LLowerL := Long . And ( HashLVal , 16_00000000FFFFFFFFL )
+    ; LXorL := Long . Xor ( LUpperL , LLowerL )
+    ; LHashIVal := VAL ( ORD ( LXorL ) , FM3Base . HashITyp )
+    ; RETURN LHashIVal 
+    END HashI
     
 ; CONST FixedLength = 85 
 ; CONST FixedBlanks = ARRAY [ 0 .. FixedLength - 1 ] OF CHAR { ' ' , .. } 

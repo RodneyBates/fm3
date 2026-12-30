@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2026  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *) 
@@ -81,8 +81,9 @@ MODULE FM3Units
     ; UnitRef ^ . UntUnitFileSimpleName := NIL
     ; UnitRef ^ . UntUnitIdent := NIL 
     ; UnitRef ^ . UntUnitIdentPos := FM3Base . PositionNull 
-    ; UnitRef ^ . UntBuildDirPath := NIL 
-    ; UnitRef ^ . UntSrcTime := FIRST ( Time . T ) 
+    ; UnitRef ^ . UntBuildDirPath := NIL
+    ; UnitRef ^ . UntSrcFileHashL := FM3Base . HashLNull 
+    ; UnitRef ^ . UntSrcFileTime := FIRST ( Time . T ) 
     ; UnitRef ^ . UntPassNosDisAsmed := FM3CLOptions . PassNoSetEmpty  
     ; UnitRef ^ . UntPassNosDumped := FM3CLOptions . PassNoSetEmpty
     ; UnitRef ^ . UntIdentAtomDict := NIL

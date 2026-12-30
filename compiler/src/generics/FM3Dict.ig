@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2026  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -29,7 +29,7 @@ GENERIC INTERFACE FM3Dict ( KeyGenformal , ValueGenformal )
 
 ; CONST ValueBrand = ValueGenformal . Brand  
 ; CONST InstantiationBrand
-        = "Fm3Dict0.1_" & KeyGenformal . Brand & "_" & ValueBrand
+        = "FM3Dict0.2_" & KeyGenformal . Brand & "_" & ValueBrand
 ; CONST BaseTypBrand = InstantiationBrand & "_BaseTyp"
 ; CONST GrowableTypBrand = InstantiationBrand & "_GrowableTyp"
 ; CONST FixedTypBrand = InstantiationBrand & "_FixedTyp"
@@ -42,16 +42,16 @@ GENERIC INTERFACE FM3Dict ( KeyGenformal , ValueGenformal )
 
 (* For Hash, You can use a hash function of your choice, as
    long as it is always the same for a given Key value, consistent for all
-   calls involving a single dictionary, and never produces FM3Utils.HashNull,
+   calls involving a single dictionary, and never produces FM3Base.HashINull,
 
    If you don't already have it for a Key you pass in, you can leave
-   parameter HashVal as FM3Utils.HashNull and the procedure will compute it,
+   parameter HashiVal as FM3Base.HashINull and the procedure will compute it,
    using kKeyGenformal.Hash.
 *)
 
 ; TYPE KeyTyp = KeyGenformal . T 
 
-; TYPE HashFuncTyp = PROCEDURE ( Key : KeyTyp ) : FM3Base . HashTyp 
+; TYPE HashIFuncTyp = PROCEDURE ( Key : KeyTyp ) : FM3Base . HashITyp 
    
 ; TYPE T <: REFANY
 
@@ -77,7 +77,7 @@ GENERIC INTERFACE FM3Dict ( KeyGenformal , ValueGenformal )
 ; PROCEDURE InsertFixed 
     ( Dict : FixedTyp  
     ; Key : KeyTyp  
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; Value : ValueTyp
     )
   RAISES { Error }  
@@ -87,7 +87,7 @@ GENERIC INTERFACE FM3Dict ( KeyGenformal , ValueGenformal )
 ; PROCEDURE LookupFixed  
     ( Dict : FixedTyp
     ; Key : KeyTyp 
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; VAR (*OUT*) Val : ValueTyp 
     )
   : BOOLEAN (* Was found. *)
@@ -109,7 +109,7 @@ GENERIC INTERFACE FM3Dict ( KeyGenformal , ValueGenformal )
 ; PROCEDURE InsertGrowable 
     ( DictGrowable : GrowableTyp  
     ; Key : KeyTyp  
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; Value : ValueTyp
     ; VAR (*OUT*) OldValue : ValueTyp
       (* ^Meaningful IFF InsertGrowable returns TRUE. *) 
@@ -123,7 +123,7 @@ GENERIC INTERFACE FM3Dict ( KeyGenformal , ValueGenformal )
 ; PROCEDURE LookupGrowable 
     ( DictGrowable : GrowableTyp
     ; Key : KeyTyp 
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     ; VAR (*OUT*) Val : ValueTyp 
     )
   : BOOLEAN (* Was found. *)

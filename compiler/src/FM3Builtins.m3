@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2025..2026  Rodney M. Bates.                                    *)
+(* Copyright 2025..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *) 
@@ -48,7 +48,7 @@ MODULE FM3Builtins
     ; LTypeExpr ^ . ExpState := FM3Exprs . ExprStateTyp . EsResolved
     ; LTypeExpr ^ . ExpIsUsable := TRUE
     ; LTypeExpr ^ . ExpIsLegalRecursive := TRUE
-    ; FM3Utils . ContribToHashI ( LTypeExpr ^ . ExpHash , Opcode ) 
+    ; FM3Utils . ContribIToHashI ( LTypeExpr ^ . ExpHash , Opcode ) 
     ; FM3Utils . FinalizeHash ( (*IN OUT*) LTypeExpr ^ . ExpHash ) 
     ; GStaticArray [ Opcode ] := LTypeExpr  
     END InitOneTypeExpr
@@ -102,8 +102,8 @@ MODULE FM3Builtins
     ; LConstExpr ^ . ExpIsConst := TRUE
     ; LConstExpr ^ . ExpRepExprNo := FM3Exprs . RepExprNoSingleton
     ; LConstExpr ^ . ExpIsLegalRecursive := TRUE
-    ; FM3Utils . ContribToHashI ( LConstExpr ^ . ExpHash , Opcode ) 
-    ; FM3Utils . ContribToHashL ( LConstExpr ^ . ExpHash , ConstValue ) 
+    ; FM3Utils . ContribIToHashI ( LConstExpr ^ . ExpHash , Opcode ) 
+    ; FM3Utils . ContribLToHashI ( LConstExpr ^ . ExpHash , ConstValue ) 
     ; FM3Utils . FinalizeHash ( (*IN OUT*) LConstExpr ^ . ExpHash ) 
     ; LConstExpr ^ . ExpRepExprNo := FM3Exprs . RepExprNoSingleton
     ; LConstExpr ^ . ExpState := FM3Exprs . ExprStateTyp . EsResolved
@@ -432,7 +432,7 @@ MODULE FM3Builtins
           := WProps . OpLtOpndKindsAllowed 
       ; LResult ^ . ExpBuiltinOpRtOpndKindsAllowed
           := WProps . OpRtOpndKindsAllowed 
-      ; FM3Utils . ContribToHashI ( LResult ^ . ExpHash , Opcode ) 
+      ; FM3Utils . ContribIToHashI ( LResult ^ . ExpHash , Opcode ) 
       ; FM3Utils . FinalizeHash ( (*IN OUT*) LResult ^ . ExpHash ) 
       ; RETURN LResult
       END (*WITH*) 
@@ -472,9 +472,9 @@ MODULE FM3Builtins
         ; LResult ^ . ExpPosition := Position 
         ; LResult ^ . ExpOpcode := Opcode 
         ; LResult ^ . ExpKind := Ekt . EkANY 
-        ; FM3Utils . ContribToHashI ( LResult ^ . ExpHash , Opcode ) 
-        ; FM3Utils . ContribToHashI ( LResult ^ . ExpHash , Position . Line )
-        ; FM3Utils . ContribToHashI ( LResult ^ . ExpHash , Position . Column )
+        ; FM3Utils . ContribIToHashI ( LResult ^ . ExpHash , Opcode ) 
+        ; FM3Utils . ContribIToHashI ( LResult ^ . ExpHash , Position . Line )
+        ; FM3Utils . ContribIToHashI ( LResult ^ . ExpHash , Position . Column )
         ; FM3Utils . FinalizeHash ( (*IN OUT*) LResult ^ . ExpHash ) 
 (*TODO: Maybe. If no need for the position of a specific occurence of ANY
                develops, have only one instance of this and thus can also

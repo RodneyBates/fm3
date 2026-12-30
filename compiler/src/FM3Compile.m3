@@ -1,7 +1,7 @@
      
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2024..2026  Rodney M. Bates.                                    *)
+(* Copyright 2024..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -18,7 +18,7 @@ MODULE  FM3Compile
 ; IMPORT OSError 
 ; IMPORT Pathname
 ; IMPORT Pickle2 AS Pickle
-; IMPORT PickleStubs (* Oly ver2 has this. *)  
+; IMPORT PickleStubs (* Only ver2 has this. *)  
 ; IMPORT Rd
 ; IMPORT Stdio
 ; IMPORT Text 
@@ -49,6 +49,7 @@ MODULE  FM3Compile
 ; IMPORT FM3SrcToks
 ; IMPORT FM3Dict_Text_Int 
 ; IMPORT FM3Units
+; IMPORT FM3UnsafeUtils 
 ; IMPORT FM3Utils
 ; IMPORT RdBackFile
 ; IMPORT VarArray_Int_ExpImpProxy 
@@ -97,7 +98,7 @@ MODULE  FM3Compile
         := FM3Atom_Text . MakeAtom  
              ( FM3Units . UnitsAtomDict
              , LSimpleName
-             , HashVal := FM3Base . HashNull 
+             , HashIVal := FM3Base . HashINull 
              )
     ; LUnitTRef 
         := VarArray_Int_Refany . Fetch ( FM3Units . UnitTMap , LUnitNameAtom )
@@ -161,7 +162,7 @@ MODULE  FM3Compile
       DO
         LUnitName := FM3SrcToks . Image ( RTok )
       ; FM3Dict_Text_Int . InsertFixed
-           ( GStdUnitNames , LUnitName , FM3Base . HashNull , RTok )
+           ( GStdUnitNames , LUnitName , FM3Base . HashINull , RTok )
       END (*FOR*)
     ; FM3Dict_Text_Int . FinalizeFixed ( GStdUnitNames ) 
     END InitStdUnitNames
@@ -180,7 +181,7 @@ MODULE  FM3Compile
       END (*IF*) 
     ; LBaseName := Pathname . Base ( LSimpleName ) 
     ; RETURN FM3Dict_Text_Int . LookupFixed
-          ( GStdUnitNames , LBaseName , FM3Base . HashNull , (*OUT*) LTok )
+          ( GStdUnitNames , LBaseName , FM3Base . HashINull , (*OUT*) LTok )
    END IsStdUnitFileName  
 
 ; PROCEDURE StdUnitTok ( UnitFileName : TEXT ) : FM3SrcToks . TokTyp  
@@ -197,7 +198,7 @@ MODULE  FM3Compile
       END (*IF*) 
     ; LBaseName := Pathname . Base ( LSimpleName ) 
     ; IF NOT FM3Dict_Text_Int . LookupFixed
-           ( GStdUnitNames , LBaseName , FM3Base . HashNull , (*OUT*) LTok )
+           ( GStdUnitNames , LBaseName , FM3Base . HashINull , (*OUT*) LTok )
       THEN LTok := FM3Base . TokNull
       END  (*IF*)
     ; RETURN LTok
@@ -607,7 +608,7 @@ MODULE  FM3Compile
         := FM3Atom_OAChars . LookupKey  
              ( ToUnitRef ^ . UntIdentAtomDict
              , LIdentChars 
-             , FM3Utils . HashNull 
+             , FM3Base . HashINull 
              )
     ; RETURN LToAtom  
     END ConvertIdentAtom 
@@ -643,7 +644,7 @@ MODULE  FM3Compile
         := FM3Atom_OAChars . MakeAtom   
              ( ToUnitRef ^ . UntIdentAtomDict
              , LIdentChars 
-             , FM3Utils . HashNull 
+             , FM3Base . HashINull 
              )
     ; RETURN LToAtom  
     END ConvertAndCreateIdentAtom
@@ -684,8 +685,8 @@ MODULE  FM3Compile
        sem file's relevance can be checked w/o unpickling the whole thing.
     *) 
 
-    ; PickleStubs . OutWord ( LPickleWriter , UnitTRef ^ . UttSrcFileHash ) 
-    ; PickleStubs . OutLongreal ( LPickleWriter , LUnitRef . UntSrcTime ) 
+    ; PickleStubs . OutLongint ( LPickleWriter , UnitTRef ^ . UttSrcFileHashL )
+    ; PickleStubs . OutLongreal ( LPickleWriter , LUnitRef . UntSrcFileTime ) 
 
 (* testing: ; FM3Units . MakeUnitFieldsNull ( LUnitRef ) *)
 
@@ -744,7 +745,7 @@ MODULE  FM3Compile
 
     = VAR LRemoteUnitTRef : FM3Units . UnitTRefTyp
     ; VAR LRemoteUnitRef : FM3Units . UnitRefTyp
-    ; VAR LRemoteUnitHash : FM3Utils . HashTyp
+    ; VAR LRemoteUnitHash : FM3Base . HashLTyp
 
     (* This is confusing.  "Into" refers to the just loaded, (previously
        compiled) unit doing [ex|im]porting. "Remote" refers to a
@@ -785,10 +786,10 @@ MODULE  FM3Compile
           
           (* Does its version match? *) 
             LRemoteUnitRef := LRemoteUnitTRef . UttUnitRef
-          ; LRemoteUnitHash := LRemoteUnitTRef ^ . UttSrcFileHash 
-          ; IF LRemoteUnitHash # FM3Utils . HashNull
-               AND Proxy . EipHash # FM3Utils . HashNull
-               AND LRemoteUnitHash # Proxy . EipHash
+          ; LRemoteUnitHash := LRemoteUnitTRef ^ . UttSrcFileHashL 
+          ; IF LRemoteUnitHash # FM3Base . HashLNull
+               AND Proxy . EipHashL # FM3Base . HashLNull
+               AND LRemoteUnitHash # Proxy . EipHashL
             THEN
               FM3Messages . ErrorArr
                 ( ARRAY OF REFANY
@@ -799,9 +800,9 @@ MODULE  FM3Compile
                     , "\" is incompatible."
                     , FM3Messages . NLIndent2
                     , "Expected hash = "
-                    , FM3Utils . HexImage ( Proxy . EipHash ) 
+                    , FM3Utils . LongHexImage ( Proxy . EipHashL ) 
                     , "; actual hash = " 
-                    , FM3Utils . HexImage ( LRemoteUnitHash ) 
+                    , FM3Utils . LongHexImage ( LRemoteUnitHash ) 
                     } 
                 , Proxy . EipImportingUnitPosition
                 , Ct := 0 (* Not an internal error. *) 
@@ -934,7 +935,8 @@ MODULE  FM3Compile
     ; UnitTRef ^ . UttUnitRef := LUnitRef 
     ; LUnitRef ^ . UntSrcFilePath := UnitTRef ^ . UttSrcFilePath
     ; LUnitRef ^ . UntSrcFileSimpleName
-        := Pathname . Last ( UnitTRef ^ . UttSrcFilePath )  
+        := Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
+    ; LUnitRef ^. UntSrcFileTime := SrcFileT . status ( ) . modificationTime
     ; LUnitRef ^ . UntStdTok := StdTok 
     ; LUniRdT := FM3Files . OpenUniRd ( SrcFileT )
     ; UnitTRef ^ . UttSrcUniRdT := LUniRdT 
@@ -1115,7 +1117,7 @@ MODULE  FM3Compile
               , "usable compiled file found for "
               , FM3Units . UnitReqKindTag ( ReqKind ) 
               , "ed unit"
-              , FM3Messages . NLIndent
+              , FM3Messages . NLIndent2
               , "\""
               , AcqSrcFileSimpleName
               , "\" in package directory"
@@ -1132,13 +1134,15 @@ MODULE  FM3Compile
     (* POST: UnitTRef ^ . UttState
              IN { UsSemNotFound, UsSemNotOpened,UsSemBadHeader, UsSemHeadRead }.
              IFF UsHeadRead
-             THEN AcqSemFileT, AcqFileRdT, and AcqPickleRd are Non-NIL and open.
-                  UttSrcFileHash and UttSrcFileTime have been read into..
+             THEN AcqSemFileT, AcqFileRdT is Non-NIL and open.
+                  UttSrcFileHashL and UttSrcFileTime have been read into..
              ELSE UttState gives kind of failure.  AcqSemFileT and AcqFileRdT
-                  are closed and NIL.  AcqPickleRd is abandoned and NIL.
+                  are closed and NIL. 
     *) 
     
-    = VAR LSemPkgDirName : TEXT 
+    = VAR LSemPkgDirName : TEXT
+    ; VAR LChars8 : ARRAY [ 0 .. 7 ] OF CHAR (* Annoying to have to do this. *)  
+    ; VAR LBytes8 : FM3UnsafeUtils . Bytes8Typ  
     ; VAR LKind : FM3SharedGlobals . FileKindTyp
     ; VAR LVersion : FM3SharedGlobals . FileVersionTyp 
     ; VAR LPrefixIsOK : BOOLEAN
@@ -1146,8 +1150,7 @@ MODULE  FM3Compile
     ; BEGIN (*AcqFindAndOpenSemFile*)
         AcqSemFileT := NIL
       ; AcqFileRdT := NIL
-      ; AcqPickleRd := NIL 
-      ; UnitTRef ^ . UttSrcFileHash := FM3Base . HashNull
+      ; UnitTRef ^ . UttSrcFileHashL := FM3Base . HashLNull
       ; UnitTRef ^ . UttSrcFileTime := FIRST ( Time . T )
       
       ; IF NOT FM3Files . FindAndOpenRdFileT
@@ -1171,7 +1174,6 @@ MODULE  FM3Compile
         ; RETURN 
         END (*EXCEPT*)
 
-      ; AcqPickleRd := NEW ( Pickle . Reader , rd := AcqFileRdT )  
       ; FM3SharedUtils . ReadPrefixR
           ( AcqFileRdT
           , (*OUT*) LKind  
@@ -1189,17 +1191,28 @@ MODULE  FM3Compile
            , FileName := AcqSrcFileSimpleName 
            )
         EXCEPT FM3SharedUtils . FatalError ( Msg ) 
-        =>  AcqPickleRd := NIL (* Abandon it. *)
-          ; AcqCloseAfterLoad ( ) 
+        =>  AcqCloseAfterLoad ( ) 
           ; UnitTRef ^ . UttState := Ust . UsSemBadHeader
           ; RETURN 
         END (*EXCEPT*)
 
-      (* UttSrcFileHash and UttSrcFileTime are brought out front of the pickle,
-         so a sem file's relevence can be checked w/o unpickling it all.
+      (* UttSrcFileHashL and UttSrcFileTime are brought out front of the pickle,
+         so a sem file's relevence can be checked w/o unpickling it all. Can't
+         use Pickles for scalars. 
       *)
-      ; UnitTRef ^ . UttSrcFileHash := PickleStubs . InWord ( AcqPickleRd )
-      ; UnitTRef ^ . UttSrcFileTime := PickleStubs . InLongreal ( AcqPickleRd )
+      ; TRY 
+          UnitTRef ^ . UttSrcFileHashL
+            := FM3UnsafeUtils . RdGetLongInt ( AcqFileRdT ) 
+        ; UnitTRef ^ . UttSrcFileTime 
+            := FM3UnsafeUtils . RdGetLongReal ( AcqFileRdT )
+            
+        EXCEPT
+          Thread . Alerted => (*ignore*)
+        | Rd . Failure ( EMsg )
+          =>  AcqCloseAfterLoad ( ) 
+            ; UnitTRef ^ . UttState := Ust . UsSemBadPickle
+            ; RETURN 
+        END (*EXCEPT*) 
       ; UnitTRef ^ . UttState := Ust . UsSemHeadRead
       END AcqFindAndOpenSemFile
 
@@ -1213,7 +1226,8 @@ MODULE  FM3Compile
     ; VAR LResult : BOOLEAN 
 
     ; BEGIN (*AcqReadSemFileRemainder*)
-        TRY LRefany := AcqPickleRd . read ( ) 
+        AcqPickleRd := NEW ( Pickle . Reader , rd := AcqFileRdT )  
+      ; TRY LRefany := AcqPickleRd . read ( ) 
         EXCEPT ELSE
           UnitTRef ^ . UttState := Ust . UsSemBadPickle
         ; LResult := FALSE 
@@ -1225,7 +1239,10 @@ MODULE  FM3Compile
 
         | FM3Units . UnitRefTyp ( TUnitRef )
         =>  UnitTRef ^ . UttUnitRef := TUnitRef
-          ; UnitTRef ^ . UttState := Ust . UsSemLoaded
+          ; IF TUnitRef ^ . UntSrcFileTime # UnitTRef ^ . UttSrcFileTime  
+            THEN <* ASSERT FALSE , "Mismatched source file times." *> 
+            END (*IF*) 
+          ; UnitTRef ^ . UttState := Ust . UsSemLoaded 
           ; LResult := TRUE 
 
         ELSE
@@ -1254,7 +1271,7 @@ MODULE  FM3Compile
   ; VAR LSemFileSimpleName : TEXT
   ; VAR LSrcPkgDirName : TEXT
   ; VAR LSemPkgDirName : TEXT
-  ; VAR LSrcTime : Time . T
+  ; VAR LSrcFileTime : Time . T
   ; VAR LSrcFileT : File . T 
   ; VAR LStdTok : FM3SrcToks . TokTyp
   
@@ -1285,7 +1302,7 @@ MODULE  FM3Compile
       | Ust . UsNew (* Need to get something from src or sem file. *)
       =>  (* Look for a possible source file in compile pkg dir. *)
           LSrcFileT := NIL
-        ; LSrcTime := FIRST ( Time . T )
+        ; LSrcFileTime := FIRST ( Time . T )
         ; LSrcPkgDirName := NIL
         
         ; AcqSrcFileSimpleName := Pathname . Last ( UnitTRef ^ . UttSrcFilePath )
@@ -1301,7 +1318,7 @@ MODULE  FM3Compile
                , (*OUT*) LSrcPkgDirName 
                , (*OUT*) LSrcFileT
                )
-          THEN LSrcTime := LSrcFileT . status ( ) . modificationTime 
+          THEN LSrcFileTime := LSrcFileT . status ( ) . modificationTime 
           END (*IF*)
 
         ; IF LSrcFileT # NIL
@@ -1330,7 +1347,9 @@ MODULE  FM3Compile
                    ( UnitTRef , LSrcFileT , LStdTok , ReqPosition )
 
               | Ust . UsSemHeadRead
-              =>  IF LSrcTime >= UnitTRef ^ . UttSrcFileTime
+              =>  IF LSrcFileTime = FIRST ( Time . T )
+                     OR UnitTRef ^ . UttSrcFileTime = FIRST ( Time . T ) 
+                     OR LSrcFileTime > UnitTRef ^ . UttSrcFileTime
                        (* /\ Candidate sem file file is outdated. *) 
                   THEN CompileOpenSrcFile
                          ( UnitTRef , LSrcFileT , LStdTok , ReqPosition )

@@ -1,12 +1,16 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2024..2025  Rodney M. Bates.                                    *)
+(* Copyright 2024..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
 
 UNSAFE MODULE FM3UnsafeUtils
+
+; IMPORT Atom 
+; IMPORT AtomList 
+; IMPORT Rd 
 
 ; IMPORT Compiler
 
@@ -143,7 +147,43 @@ UNSAFE MODULE FM3UnsafeUtils
   ; BEGIN
       LBuffer := LOOPHOLE ( Arg , LONGINT )  
     ; RETURN LBuffer  
-    END Bytes8ToLongInt 
+    END Bytes8ToLongInt
+
+; TYPE Chars8 = ARRAY [ 0 .. 7 ] OF CHAR 
+
+(*EXPORTED.*)
+; PROCEDURE RdGetLongInt ( RdT : Rd . T  ) : LONGINT 
+
+  = VAR LResult : LONGINT 
+  ; VAR LCharCt : CARDINAL
+ 
+  ; BEGIN (*RdGetLongInt*)
+      LCharCt := Rd . GetSub ( RdT , LOOPHOLE ( LResult , Chars8 ) ) 
+    ; IF LCharCt # 8
+      THEN RAISE Rd . Failure
+                   ( AtomList . List1 
+                       ( Atom . FromText ( "Wrong char count" ) ) 
+                   )
+      END (*IF*) 
+    ; RETURN LResult 
+    END RdGetLongInt
+
+(*EXPORTED.*)
+; PROCEDURE RdGetLongReal ( RdT : Rd . T  ) : LONGREAL 
+
+  = VAR LResult : LONGREAL 
+  ; VAR LCharCt : CARDINAL
+
+  ; BEGIN (*RdGetLongReal*)
+      LCharCt := Rd . GetSub ( RdT , LOOPHOLE ( LResult , Chars8 ) )
+    ; IF LCharCt # 8
+      THEN RAISE Rd . Failure
+                   ( AtomList . List1
+                       ( Atom . FromText ( "Wrong char count" ) )
+                   )
+      END (*IF*) 
+    ; RETURN LResult 
+    END RdGetLongReal 
 
 (*EXPORTED:*)
 ; PROCEDURE LongIntToBytes8 ( Arg : LONGINT ) : Bytes8Typ
@@ -154,6 +194,27 @@ UNSAFE MODULE FM3UnsafeUtils
       LBuffer := LOOPHOLE ( Arg , Bytes8Typ )  
     ; RETURN LBuffer  
     END LongIntToBytes8 
+
+(*EXPORTED:*)
+; PROCEDURE Bytes8ToLongReal
+    ( VALUE (* This should 8-byte-align Arg. *) Arg : Bytes8Typ ) : LONGREAL
+
+  = VAR LBuffer : LONGREAL 
+
+  ; BEGIN
+      LBuffer := LOOPHOLE ( Arg , LONGREAL )  
+    ; RETURN LBuffer  
+    END Bytes8ToLongReal 
+
+(*EXPORTED:*)
+; PROCEDURE LongRealToBytes8 ( Arg : LONGREAL ) : Bytes8Typ
+
+  = VAR LBuffer : Bytes8Typ
+
+  ; BEGIN
+      LBuffer := LOOPHOLE ( Arg , Bytes8Typ )  
+    ; RETURN LBuffer  
+    END LongRealToBytes8 
 
 ; BEGIN
     <* ASSERT RealLen = 4 OR RealLen = 8 *> 

@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2024..2026  Rodney M. Bates.                                    *)
+(* Copyright 2024..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *) 
@@ -21,7 +21,7 @@ INTERFACE FM3ExpImpProxy
 ; TYPE T
     = RECORD
         EipUnitFileName : TEXT := "" (* The remote unit [ex|im]ported. *)
-      ; EipHash : FM3Base . HashTyp := FM3Base . HashNull
+      ; EipHashL : FM3Base . HashLTyp := FM3Base . HashLNull
         (* Of the version of the Remote interface this proxy imports from. *) 
       ; EipUnitNo := FM3Globals . UnitNoNull
           (* Current compilation's UnitNo of the remote unit. *) 

@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2026  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -15,7 +15,7 @@ GENERIC MODULE FM3Atom ( DictGenformal )
 
 (* DictGenFormal must provide declarations for these things that
      an instantiation of FM3Dict will provide: 
-     GrowableTyp , NewGrowable, InsetGrowable, LookupGrowable, Hash, Brand
+     GrowableTyp , NewGrowable, InsetGrowable, LookupGrowable, Brand
 *) 
 
 ; IMPORT FM3Base 
@@ -38,7 +38,7 @@ GENERIC MODULE FM3Atom ( DictGenformal )
   (* A new, empty table of Key-value/atom pairs. *) 
   (* InitSize is an initial estimate of the eventual number of Keys. 
      New will overallocate and expand internal allocations as needed.  *)
-  (* You can use a hash function of your choice, but all Hash values 
+  (* You can use a hash function of your choice, but all hash values 
      passed to MakeAtom for a given table T must be computed 
      consistently from the adjacent Key value by the same function.
      If NOT DoReverseMap, procedure Key will always return FALSE. *) 
@@ -61,7 +61,7 @@ GENERIC MODULE FM3Atom ( DictGenformal )
 ; PROCEDURE MakeAtom
     ( AtomDict : T 
     ; READONLY Key : KeyTyp  
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     )
   : FM3Base . AtomTyp 
   (* If Key is absent from AtomDict, assign a new atom value and 
@@ -78,7 +78,10 @@ GENERIC MODULE FM3Atom ( DictGenformal )
     ; LFound 
         := DictGenformal. InsertGrowable 
              ( AtomDict . AtGrowableDict
-             , Key , HashVal , LNewValue , (*OUT*) LOldValue
+             , Key
+             , HashIVal
+             , LNewValue
+             , (*OUT*) LOldValue
              , DoUpdate := FALSE 
              )
     ; IF LFound
@@ -106,7 +109,7 @@ GENERIC MODULE FM3Atom ( DictGenformal )
 ; PROCEDURE LookupKey
     ( AtomDict : T 
     ; READONLY Key : KeyTyp  
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     )
   : FM3Base . AtomTyp 
   (* The atom associated with Key. FM3Base . AtomNull if not present *)
@@ -117,7 +120,11 @@ GENERIC MODULE FM3Atom ( DictGenformal )
   ; BEGIN
       LFound 
         := DictGenformal. LookupGrowable 
-             ( AtomDict . AtGrowableDict , Key , HashVal , (*OUT*) LValue )
+             ( AtomDict . AtGrowableDict
+             , Key
+             , HashIVal
+             , (*OUT*) LValue
+             )
     ; IF LFound
       THEN RETURN LValue
       ELSE RETURN FM3Base . AtomNull

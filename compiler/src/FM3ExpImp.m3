@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2024..2026  Rodney M. Bates.                                    *)
+(* Copyright 2024..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -273,7 +273,7 @@ MODULE FM3ExpImp
       ; LProxy . EipDeclNo  := FromUnitDeclNo
       ; LProxy . EipImportingUnitNo
           := FM3Units . UnitTStackTopRef ^ . UttSelfUnitNo 
-      ; LProxy . EipHash := FromUnitTRef ^ . UttSrcFileHash  
+      ; LProxy . EipHashL := FromUnitTRef ^ . UttSrcFileHashL  
       ; LProxy . EipUnitNameAtom := FromUnitTRef ^ . UttUnitNameAtom 
       ; LProxy . EipImportingUnitPosition := ExpImpPosition
       ; LProxy . EipReqKind := ReqKind 
@@ -331,7 +331,7 @@ MODULE FM3ExpImp
             := FM3Dict_Int_Int . LookupFixed
                  ( LFromUnitRef ^ . UntScopeRef ^ . ScpDeclDict 
                  , LFromAtom
-                 , FM3Base . HashNull
+                 , FM3Base . HashINull
                  , (*OUT*) LFromDeclNoInt
                  )
         END (*Block*) 
@@ -371,7 +371,7 @@ MODULE FM3ExpImp
       (* ^Makes it present but not useable. *) 
       ; LProxy . EipImportingUnitNo := LIntoUnitTRef ^ . UttSelfUnitNo  
       ; LProxy . EipDeclNo := FM3Globals . DeclNoNull
-      ; LProxy . EipHash := FromUnitTRef ^ . UttSrcFileHash  
+      ; LProxy . EipHashL := FromUnitTRef ^ . UttSrcFileHashL  
       ; LProxy . EipUnitNameAtom := FromUnitTRef ^ . UttUnitNameAtom 
       ; LProxy . EipImportingUnitPosition := IdScanAttribute . Position
       ; LProxy . EipReqKind := Urkt . UrkImport  
@@ -409,7 +409,7 @@ MODULE FM3ExpImp
       ; Elem . EipDeclNo := FM3Globals . DeclNoNull
       ; Elem . EipImportingUnitNo
           := FM3Units . UnitTStackTopRef ^ . UttSelfUnitNo
-      ; Elem . EipHash := LFromUnitTRef ^ . UttSrcFileHash
+      ; Elem . EipHashL := LFromUnitTRef ^ . UttSrcFileHashL
       ; Elem . EipUnitNameAtom := LFromUnitTRef ^ . UttUnitNameAtom
       ; Elem . EipImportingUnitPosition := ASScanAttr . Position
       ; Elem . EipReqKind := Urkt . UrkImport 

@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2025..2026  Rodney M. Bates.                                    *)
+(* Copyright 2025..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -35,7 +35,7 @@ MODULE FM3Resolve
 
   = BEGIN (*ResolveChild*)
       EVAL ResolveExpr ( ChildRef , ParentRef ^ . ExpKind )
-    ; FM3Utils . ContribToHashI
+    ; FM3Utils . ContribIToHashI
         ( (*IN OUT*) ParentRef ^ . ExpHash , ChildRef ^ . ExpHash )
     END ResolveChild
 
@@ -79,12 +79,10 @@ MODULE FM3Resolve
         ; ResolveChild ( ExprRef , ExprRef ^ . ExpOpnd4 )  
       
       | Ekt . EkLiteral 
-      =>  FM3Utils . ContribToHashL
+      =>  FM3Utils . ContribLToHashI
             ( ExprRef ^ . ExpHash , ExprRef ^ . ExpScalarConstVal ) 
-        ; FM3Utils . ContribToHashI
-            ( ExprRef ^ . ExpHash
-            , VAL ( ORD ( ExprRef ^ . ExpOpcode ) , FM3Base . HashTyp )
-            ) 
+        ; FM3Utils . ContribIToHashI
+            ( ExprRef ^ . ExpHash , ORD ( ExprRef ^ . ExpOpcode ) ) 
       | Ekt . EkIdentRef 
       =>  ResolveChild ( ExprRef , ExprRef ^ . ExpOpnd1 )
         ; ResolveChild ( ExprRef , ExprRef ^ . ExpOpnd2 )

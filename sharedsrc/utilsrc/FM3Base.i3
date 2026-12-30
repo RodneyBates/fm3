@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2026  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -10,7 +10,7 @@
 
 INTERFACE FM3Base 
 
-; IMPORT Word
+; IMPORT Long 
 
 ; IMPORT VarArray_Int_Refany 
 
@@ -86,10 +86,20 @@ INTERFACE FM3Base
 ; CONST CmpGT = 1 
 ; CONST CmpNR = 2 (* No relation.*) 
 
-; TYPE HashTyp = Word . T 
-; CONST HashNull = 0 (* Unknown, not a real hash code. *) 
-; CONST HashConst = 37 (* For something constant, e.g. NIL. *)
-; CONST HashNonNull = 19 (* Anything # HashNull, hopefully unlikely. *) 
+(* INTEGER hash vales are for small base spaces, e.g. scalars
+   and for use in lookups, e.g. dictionaries.
+*)
+; TYPE HashITyp = [ 0 .. 16_FFFFFFFF ]
+; TYPE HashIPackedTyp = BITS 32 FOR HashITyp 
+; CONST HashINull = 0 (* Unknown, not a real hash code. *) 
+; CONST HashIConst = 37 (* For something constant, e.g. NIL. *)
+; CONST HashINonNull = 19 (* Anything # HashNull, hopefully unlikely. *)
+
+(* LONGINT hash values are for large base spaces, e.g. an excerpt of an
+   entire source file, and for detecting identity.
+*)
+; TYPE HashLTyp = Long.T
+; CONST HashLNull = 0L 
 
 (*FIXME: M2SHORTCARD is for compatibility with reusem3/Positions.tPosition.
          These are probably adequate, but maybe 32 bits would be better here.

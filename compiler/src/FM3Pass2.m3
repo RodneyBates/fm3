@@ -1,7 +1,7 @@
  
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2024..2026  Rodney M. Bates.                                    *)
+(* Copyright 2024..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -618,8 +618,8 @@ TRUE OR
           ; LExpr ^ . ExpPosition := LPosition
           ; LExpr ^ . ExpKind := Ekt . EkLiteral
           ; LExpr ^ . ExpOpcode := LOpcode
-          ; FM3Utils . ContribToHashL ( LExpr ^ . ExpHash , LLongInt ) 
-          ; FM3Utils . ContribToHashI ( LExpr ^ . ExpHash , LOpcode )
+          ; FM3Utils . ContribLToHashI ( LExpr ^ . ExpHash , LLongInt ) 
+          ; FM3Utils . ContribIToHashI ( LExpr ^ . ExpHash , LOpcode )
           ; FM3Utils . FinalizeHash ( (*IN OUT*) LExpr ^ . ExpHash ) 
           ; LExpr ^ . ExpRepExprNo := FM3Exprs . ExprNoNull 
           ; LExpr ^ . ExpUpKind := Ekt . EkValue 
@@ -990,7 +990,7 @@ TRUE OR
       =>  LNewExprRef := FM3Exprs . NewExprRef ( )  
         ; LOpcode := GetBwdAtom ( TokResult . TrRdBack )
         ; LNewExprRef ^ . ExpOpcode := LOpcode
-        ; FM3Utils . ContribToHashI ( LNewExprRef ^ . ExpHash , LOpcode ) 
+        ; FM3Utils . ContribIToHashI ( LNewExprRef ^ . ExpHash , LOpcode ) 
         ; FM3Utils . FinalizeHash ( (*IN OUT*) LNewExprRef ^ . ExpHash ) 
         ; LNewExprRef ^ . ExpRepExprNo := FM3Exprs . RepExprNoDistinct 
         ; LNewExprRef ^ . ExpPosition := GetBwdPos ( TokResult . TrRdBack )
@@ -1109,9 +1109,9 @@ TRUE OR
                    , ExpPosition := LPosition 
                    )
         ; LNewExprRef ^ . ExpReachedRefNos := IntSets . Empty ( ) 
-        ; FM3Utils . ContribToHashI
+        ; FM3Utils . ContribIToHashI
             ( LNewExprRef ^ . ExpHash , LScopeRef ^ . ScpSelfScopeNo  ) 
-        ; FM3Utils . ContribToHashI
+        ; FM3Utils . ContribIToHashI
             ( LNewExprRef ^ . ExpHash , LPosition . Line ) 
         ; FM3Utils . FinalizeHash ( (*IN OUT*) LNewExprRef ^ . ExpHash ) 
         ; FM3Decls . InitDeclList ( LScopeRef ^ . ScpDeclList , LCt )
@@ -1390,7 +1390,7 @@ TRUE OR
                      )
           ; LNewExprRef ^ . ExpType
               := FM3Builtins . BuiltinExpr ( Stk . StkRwROOT ) 
-          ; FM3Utils . ContribToHashI ( LNewExprRef ^ . ExpHash , 23 ) 
+          ; FM3Utils . ContribIToHashI ( LNewExprRef ^ . ExpHash , 23 ) 
           ; FM3Utils . FinalizeHash ( (*IN OUT*) LNewExprRef ^ . ExpHash ) 
 (* FIXME: Compute ExpHash correctly. *) 
           (* NoArgs. *) 
@@ -1741,7 +1741,7 @@ TRUE OR
             := FM3Dict_Int_Int . LookupFixed
                  ( Scope . ScpDeclDict
                  , IdAtom
-                 , FM3Base . HashNull
+                 , FM3Base . HashINull
                  , (*OUT*) LDeclNoInt
                  )
         ; IF LFound
@@ -1887,7 +1887,7 @@ TRUE OR
               := FM3Dict_Int_Int . LookupFixed
                    ( LScopeRef ^ . ScpDeclDict
                    , IdAtom
-                   , FM3Base . HashNull
+                   , FM3Base . HashINull
                    , (*OUT*) LDeclNoInt 
                    )
           EXCEPT FM3Dict_Int_Int . Error ( <*UNUSED*> EMsg )
@@ -2124,7 +2124,7 @@ TRUE OR
           ; LValueExprRef ^ . ExpScalarConstVal
               := VAL ( DidScopeRef ^ . ScpDeclList . DlUnfilledCt , LONGINT )  
           ; LValueExprRef ^ . ExpReachedRefNos := IntSets . Empty ( ) 
-          ; FM3Utils . ContribToHashI ( LValueExprRef ^ . ExpHash , DidAtom ) 
+          ; FM3Utils . ContribIToHashI ( LValueExprRef ^ . ExpHash , DidAtom ) 
           ; FM3Utils . FinalizeHash ( (*IN OUT*) LValueExprRef ^ . ExpHash ) 
           ; FM3Exprs . RegisterExpr ( LValueExprRef , Mergeable := FALSE )
           ; FM3Exprs . PushExprStack ( LValueExprRef ) 
@@ -2706,9 +2706,7 @@ TRUE OR
           THEN (* Create an ExprIdNo node. *) 
             WITH WDotExpr = FM3Exprs . NewExprRef ( ) 
                  , WLtExpr = FM3Exprs . NewExprRef ( ) 
-            DO 
-              ExprArgSingleton ( WLtExpr ) 
-            ; WDotExpr ^ . ExpIdAtom := LAtomRt
+            DO WDotExpr ^ . ExpIdAtom := LAtomRt
             ; WDotExpr ^ . ExpPosition := LPosRt
             ; WDotExpr ^ . ExpKind := Ekt . EkDot
             ; WDotExpr ^ . ExpUpKind := Ekt . EkValue
@@ -2805,7 +2803,7 @@ TRUE OR
                    FM3Dict_Int_Int . LookupFixed 
                      ( LIntfUnitRef ^ . UntScopeRef ^ . ScpDeclDict
                      , LRemoteAtom
-                     , FM3Base . HashNull
+                     , FM3Base . HashINull
                      , (*OUT*) LRemoteDeclNoInt 
                      )
               *>
@@ -2871,7 +2869,6 @@ TRUE OR
               , WLtExpr = FM3Exprs . NewExprRef ( ) 
               DO 
                 WDotExpr ^ . ExpIdAtom := LAtomRt
-              ; ExprArgSingleton ( WLtExpr ) 
               ; WDotExpr ^ . ExpPosition := LPosRt
               ; WDotExpr ^ . ExpKind := Ekt . EkDot
               ; WDotExpr ^ . ExpUpKind := Ekt . EkValue

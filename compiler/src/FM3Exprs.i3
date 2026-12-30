@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2024..2026  Rodney M. Bates.                                    *)
+(* Copyright 2024..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *) 
@@ -317,7 +317,7 @@ INTERFACE FM3Exprs
         (* ^DeclNos of ids declared in the same open scope and reached on
             paths that do not allow recursive declaration .
         *)
-      ; ExpHash : FM3Utils . HashTyp := FM3Base . HashNull
+      ; ExpHash : FM3Base . HashITyp := FM3Base . HashINull
       ; ExpOpnd1 : ExprRefTyp (* Left operand when binary. *)
       ; ExpOpnd2 : ExprRefTyp (* Right Operand when binary. *) 
       ; ExpOpnd3 : ExprRefTyp 

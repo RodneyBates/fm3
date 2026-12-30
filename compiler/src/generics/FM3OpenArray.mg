@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2026        Rodney M. Bates.                                    *)
+(* Copyright 2027        Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -15,24 +15,24 @@ GENERIC MODULE FM3OpenArray ( Elem )
 ; IMPORT FM3Utils 
 
 (*EXPORTED:*)
-; PROCEDURE Hash ( Key : T ) : FM3Base . HashTyp 
+; PROCEDURE HashI ( Key : T ) : FM3Base . HashITyp 
 
-  = VAR LResult : FM3Utils . HashTyp 
-  ; VAR LTerm : FM3Utils . HashTyp 
+  = VAR LResult : FM3Base . HashITyp 
+  ; VAR LTerm : FM3Base . HashITyp 
 
   ; BEGIN (*Hash*) 
-      IF Key = NIL THEN RETURN FM3Base . HashConst END (*IF*) 
-    ; LResult := FM3Base . HashNull
+      IF Key = NIL THEN RETURN FM3Base . HashIConst END (*IF*) 
+    ; LResult := FM3Base . HashINull
     ; FOR RI := FIRST ( Key ^ ) TO  LAST ( Key ^ )
       DO LTerm
-           := VAL ( ORD ( Elem . Hash ( Key ^ [ RI ] ) ) , FM3Base . HashTyp )
-      ; FM3Utils . ContribToHashI ( (*IN OUT*) LResult , LTerm )  
+           := VAL ( ORD ( Elem . Hash ( Key ^ [ RI ] ) ) , FM3Base . HashITyp )
+      ; FM3Utils . ContribIToHashI ( (*IN OUT*) LResult , LTerm )  
       END (*FOR*)
-    ; IF LResult = FM3Base . HashNull
-      THEN LResult := FM3Base . HashConst
+    ; IF LResult = FM3Base . HashINull
+      THEN LResult := FM3Base . HashIConst
       END (*IF*) 
     ; RETURN LResult 
-    END Hash
+    END HashI
 
 (*EXPORTED:*)
 ; PROCEDURE Compare ( READONLY Left , Right : T ) : FM3Base . CompareTyp 

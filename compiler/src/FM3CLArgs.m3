@@ -1,7 +1,7 @@
       
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2026  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -141,7 +141,7 @@ MODULE FM3CLArgs
         := FM3Atom_Text . MakeAtom
              ( DirsAtomDict
              , DirPath
-             , HashVal := FM3Utils . HashOfText ( DirPath )
+             , HashIVal := FM3Utils . HashOfText ( DirPath )
              )
     ; IF No
       THEN
@@ -166,7 +166,7 @@ MODULE FM3CLArgs
           LAtom := FM3Atom_Text . MakeAtom
                      ( FilesAtomDict
                      , DirName 
-                     , HashVal := FM3Utils . HashOfText ( DirName )
+                     , HashIVal := FM3Utils . HashOfText ( DirName )
                      )
         ; IF IntSets . IsElement ( LAtom , FilesAtomSet )
           THEN
@@ -241,7 +241,7 @@ MODULE FM3CLArgs
       ; LAtom := FM3Atom_Text . MakeAtom
                    ( FilesAtomDict
                    , FileName 
-                   , HashVal := FM3Utils . HashOfText ( FileName )
+                   , HashIVal := FM3Utils . HashOfText ( FileName )
                    )
       ; IF IntSets . IsElement ( LAtom , FilesAtomSet )
         THEN

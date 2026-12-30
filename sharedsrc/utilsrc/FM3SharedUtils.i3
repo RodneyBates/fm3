@@ -1,7 +1,7 @@
 
 (*---------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2025  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -176,7 +176,10 @@ INTERFACE FM3SharedUtils
 ; PROCEDURE LoadSets ( )
   RAISES { FatalError , Thread . Alerted } 
 
-; PROCEDURE IntHash ( Val : INTEGER ) : FM3Base . HashTyp
+; PROCEDURE IntHashI ( Val : INTEGER ) : FM3Base . HashITyp
+
+; PROCEDURE HashI ( HashLVal : FM3Base . HashLTyp ) : FM3Base . HashITyp
+  (* Reduce a 64-bit hash value to a 32-bit one. *) 
 
 ; VAR ResourceDirName := "../lib" 
   (* ^Since this is a shared compiler/metaprogs interface, clients

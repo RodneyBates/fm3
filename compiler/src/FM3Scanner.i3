@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2025  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -42,7 +42,7 @@ INTERFACE FM3Scanner
       *) 
       ; SaArgValue : LONGINT
         (* Binary value of any scalar literal, LOOPHOLEd to LONGINT. *) 
-      ; SaHash : FM3Base . HashTyp
+      ; SaHash : FM3Base . HashITyp
         (* ^Of any TrTok with a meaningful TrWideChars or TrChars field. *) 
       ; SaAtom : FM3Base . AtomTyp
         (* ^Of any TrTok with a meaningful TrWideChars or TrChars field. *) 
@@ -61,7 +61,7 @@ INTERFACE FM3Scanner
     = tScanAttribute
         { Position := FM3Base . PositionNull
         , SaArgValue := 0L
-        , SaHash := FM3Base . HashNull
+        , SaHash := FM3Base . HashINull
         , SaAtom := FM3Base . AtomNull
         , SaWideChars := NIL
         , SaChars := NIL

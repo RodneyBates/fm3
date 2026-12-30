@@ -1,7 +1,7 @@
 
 (* -----------------------------------------------------------------------1- *)
 (* This file is part of the FM3 Modula-3 compiler.                           *)
-(* Copyright 2023..2024  Rodney M. Bates.                                    *)
+(* Copyright 2023..2027  Rodney M. Bates.                                    *)
 (* rodney.m.bates@acm.org                                                    *)
 (* Licensed under the MIT License.                                           *)
 (* -----------------------------------------------------------------------2- *)
@@ -22,7 +22,7 @@ GENERIC INTERFACE FM3Atom ( DictGenformal )
 
 ; IMPORT FM3Base 
 
-; CONST Brand = "FM3Atom0.1_" & DictGenformal . Brand 
+; CONST Brand = "FM3Atom0.2_" & DictGenformal . Brand 
 
 ; TYPE T <: REFANY
 
@@ -48,7 +48,7 @@ GENERIC INTERFACE FM3Atom ( DictGenformal )
 ; PROCEDURE MakeAtom
     ( Dict : T
     ; READONLY Key : KeyTyp 
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     )
   : FM3Base . AtomTyp 
   (* If Key is absent from Dict, assign a new atom value and 
@@ -60,7 +60,7 @@ GENERIC INTERFACE FM3Atom ( DictGenformal )
 ; PROCEDURE LookupKey
     ( AtomDict : T 
     ; READONLY Key : KeyTyp  
-    ; HashVal : FM3Base . HashTyp
+    ; HashIVal : FM3Base . HashITyp
     )
   : FM3Base . AtomTyp 
   (* The atom associated with Key. FM3Base . AtomNull if not present *)
@@ -77,7 +77,7 @@ GENERIC INTERFACE FM3Atom ( DictGenformal )
      consistently from the adjacent Key value by the same function.
 
      If you don't already have it for a Key you pass in, you can leave
-     parameter Hash as FM3Utils.HashNull and the procedure will compute it,
+     parameter HashIVal as FM3Base.HashINull and the procedure will compute it,
      using the function passed to HashFunction.
   *)
 
