@@ -78,7 +78,8 @@ MODULE  FM3Compile
   *) 
   (* POST: Result, if # NIL, references a UnitTTyp that is found in
            FM3Units . UnitTMap, whose source file simple name atom occurs in
-           FM3Units . UnitsAtomDict, and has field UttSrcFilePath set.
+           FM3Units . UnitsAtomDict, and has fields UttSrcFilePath and 
+           UttUnitNameAtom set.
            If it doesn't already exist, allocate the UnitTTyp and
            set UttState := UstNew. 
   *) 
@@ -669,7 +670,7 @@ MODULE  FM3Compile
              , LUnitRef ^ . UntSrcFileSimpleName
              , FM3Globals . SemFileSuffix
              )
-    ; LSemWrT := FileWr . Open ( LSemFileFullName )
+    ; LSemWrT := FileWr . Open ( LSemFileFullName )  
     ; Wr . PutText
         ( LSemWrT
         , FM3SharedUtils . FilePrefixT
@@ -681,6 +682,8 @@ MODULE  FM3Compile
        sem file's relevance can be checked w/o unpickling the whole thing.
     *) 
 
+    ; LUnitRef ^ . UntSrcFileHashL := UnitTRef ^ . UttSrcFileHashL
+    ; LUnitRef ^ . UntSrcFileTime := UnitTRef ^ . UttSrcFileTime 
     ; FM3UnsafeUtils . WrPutLongInt ( LSemWrT , UnitTRef ^ . UttSrcFileHashL )
     ; FM3UnsafeUtils . WrPutLongInt
         ( LSemWrT
@@ -728,17 +731,18 @@ MODULE  FM3Compile
 ; PROCEDURE RenumberLoadedUnitExpImps
     ( IntoUnitTRef : FM3Units . UnitTRefTyp
     ; IntoReqPosition : FM3Base . tPosition
+    ; IntoReqKind : FM3Base . UnitReqKindTyp 
     )
   : BOOLEAN (* Success *)
   (* This for when a precompiled interface has been loaded by an export or
-     import.  Its precompiled imports have a different unit no in this compile
-     run, so patch proxies' UnitNos.  Some could also be flawed.
+     import.  Its precompiled [ex|im]ports can have different unit nos in this
+     compile run, so patch proxies' UnitNos.  Some could also be flawed.
   *) 
 
-  = VAR FluIntoUnitRef : FM3Units . UnitRefTyp
-  ; VAR FluImpUnitAtomSet : IntSets . T 
+  = VAR RnuIntoUnitRef : FM3Units . UnitRefTyp
+  ; VAR RnuImpUnitAtomSet : IntSets . T 
   
-  ; PROCEDURE FluVisitProxy
+  ; PROCEDURE RnuVisitProxy
       ( <*UNUSED*> Ss : INTEGER
       ; VAR Proxy : VarArray_Int_ExpImpProxy . ElemTyp  
       )
@@ -757,14 +761,13 @@ MODULE  FM3Compile
        get its current UnitNo. 
     *) 
 
-    ; BEGIN (*FluVisitProxy*)
+    ; BEGIN (*RnuVisitProxy*)
         LRemoteUnitTRef := GetUnitTRefOfFileName ( Proxy . EipUnitFileName )
-        (*^ Same for any version or state of the import. *)
+        (*^ Same for any version or state of the [ex|im]port. *)
+      (* Renumber here: *) 
       ; Proxy . EipUnitNo := LRemoteUnitTRef ^ . UttSelfUnitNo 
       ; IF LRemoteUnitTRef . UttState = Ust . UsNew
         THEN
-
-(* Fix this concerning sem or src file. *) 
           AcquireUnit
             ( LRemoteUnitTRef
             , Proxy . EipImportingUnitPosition
@@ -782,15 +785,15 @@ MODULE  FM3Compile
               , Proxy . EipImportingUnitPosition
               , Ct := 0 (* Not an internal error. *) 
               )
-          ; IntoUnitTRef ^ . UttHasExpImpErrors := TRUE 
+          ; IntoUnitTRef ^ . UttHasExpImpErrors := TRUE
+
           ELSE (* Found it. *)
-          
           (* Does its version match? *) 
             LRemoteUnitRef := LRemoteUnitTRef . UttUnitRef
           ; LRemoteUnitHash := LRemoteUnitTRef ^ . UttSrcFileHashL 
           ; IF LRemoteUnitHash # FM3Base . HashLNull
-               AND Proxy . EipHashL # FM3Base . HashLNull
-               AND LRemoteUnitHash # Proxy . EipHashL
+               AND Proxy . EipSrcFileHashL # FM3Base . HashLNull
+               AND LRemoteUnitHash # Proxy . EipSrcFileHashL
             THEN
               FM3Messages . ErrorArr
                 ( ARRAY OF REFANY
@@ -801,7 +804,7 @@ MODULE  FM3Compile
                     , "\" is incompatible."
                     , FM3Messages . NLIndent2
                     , "Expected hash = "
-                    , FM3Utils . LongHexImage ( Proxy . EipHashL ) 
+                    , FM3Utils . LongHexImage ( Proxy . EipSrcFileHashL ) 
                     , "; actual hash = " 
                     , FM3Utils . LongHexImage ( LRemoteUnitHash ) 
                     } 
@@ -809,10 +812,13 @@ MODULE  FM3Compile
                 , Ct := 0 (* Not an internal error. *) 
                 )
             ; IntoUnitTRef ^ . UttHasExpImpErrors := TRUE 
-            ; LRemoteUnitTRef . UttState := Ust . UsSemBadVersion 
+            ; LRemoteUnitTRef . UttState := Ust . UsSemBadVersion
+
+(*MAYBE: /\ Also do the above check on EipSrcFileTime? *) 
+
             ELSE (* It's the expected version.*)
               IF LRemoteUnitTRef ^ . UttHasExpImpErrors
-                 OR LRemoteUnitRef ^ . UntCodeErrorCt > 0  
+                 OR LRemoteUnitRef ^ . UntCodeErrorCt > 0
               THEN
                 FM3Messages . ErrorArr
                   ( ARRAY OF REFANY
@@ -825,6 +831,7 @@ MODULE  FM3Compile
                   , Ct := 0 (* Not an internal error of IntoUnitTRef . *) 
                   )
               ; IntoUnitTRef ^ . UttHasExpImpErrors := TRUE
+              (* No contribution to UntCodeErrorCt. *) 
               ; LRemoteUnitTRef . UttState := Ust . UsSemLoaded
               ELSE (* This proxy is OK.*)
                 LRemoteUnitTRef . UttState := Ust . UsSemLoaded
@@ -832,42 +839,44 @@ MODULE  FM3Compile
             END (*IF*) 
           END (*IF*) 
         END (*IF*) 
+      END RnuVisitProxy
 
-      END FluVisitProxy
-
-  ; VAR LExpImpMap : VarArray_Int_ExpImpProxy . T 
+  ; VAR LExpImpMap : VarArray_Int_ExpImpProxy . T
+                           (* /\ Unit nos. *) 
 
   ; BEGIN (*RenumberLoadedUnitExpImps*)
       IF IntoUnitTRef = NIL THEN RETURN TRUE END (*IF*)
-    ; FluIntoUnitRef := IntoUnitTRef ^ . UttUnitRef
-    ; IF FluIntoUnitRef = NIL THEN RETURN TRUE END (*IF*)
-    ; LExpImpMap := FluIntoUnitRef ^ . UntExpImpMap 
+    ; RnuIntoUnitRef := IntoUnitTRef ^ . UttUnitRef
+    ; IF RnuIntoUnitRef = NIL THEN RETURN TRUE END (*IF*)
+    ; LExpImpMap := RnuIntoUnitRef ^ . UntExpImpMap 
     ; IF LExpImpMap = NIL THEN RETURN TRUE END (*IF*)
-    ; FluImpUnitAtomSet := IntSets . Empty ( ) (* Units done. *) 
+    ; RnuImpUnitAtomSet := IntSets . Empty ( ) (* Name atoms of units done. *) 
     ; FM3Units . PushUnitT ( IntoUnitTRef ) (* In case any Message*. *) 
     ; VarArray_Int_ExpImpProxy . ForAllTouchedInRange
-        ( LExpImpMap , Do := FluVisitProxy )
+        ( LExpImpMap , Do := RnuVisitProxy )
     ; IF IntoUnitTRef . UttHasExpImpErrors
       THEN
         FM3Messages . ErrorArr
           ( ARRAY OF REFANY
               { "Not loading \""
-              , FluIntoUnitRef ^ . UntSrcFileSimpleName  
+              , RnuIntoUnitRef ^ . UntSrcFileSimpleName  
               , "\", " 
               , FM3Messages . NLIndent2 
-              , "because it exports or imports an interface with errors."
+              , "because it "
+              , FM3Units . UnitReqKindImage ( IntoReqKind )
+              , "s an interface with errors."
               }
           , IntoReqPosition
-          , Ct := 0 
+          , Ct := 0 (* Don't propagate to all transitive [ex|im]porters. *) 
           )
       ; RETURN FALSE 
       END (*IF*) 
-    ; FluImpUnitAtomSet := NIL
+    ; RnuImpUnitAtomSet := NIL
     ; EVAL FM3Units . PopUnitT ( )
     ; FM3Messages . InfoArr
         ( ARRAY OF REFANY
-            { "Loaded and renumbered compiled file \""
-            , FluIntoUnitRef ^ . UntSrcFileSimpleName
+            { "Loaded earlier-compiled file \""
+            , RnuIntoUnitRef ^ . UntSrcFileSimpleName
             , "\""
             } 
         )
@@ -1207,7 +1216,6 @@ MODULE  FM3Compile
         ; UnitTRef ^ . UttSrcFileTime
             := FM3UnsafeUtils. LongIntToLongReal
                  ( FM3UnsafeUtils . RdGetLongInt ( AcqFileRdT ) ) 
-            
         EXCEPT
           Thread . Alerted => (*ignore*)
         | Rd . Failure ( EMsg )
@@ -1365,7 +1373,8 @@ MODULE  FM3Compile
                       IF UnitTRef ^. UttState # Ust . UsSemLoaded
                       THEN <* ASSERT FALSE , "Sem file not loaded. " *>
                       END (*IF*) 
-                    ; EVAL RenumberLoadedUnitExpImps ( UnitTRef , ReqPosition )
+                    ; EVAL RenumberLoadedUnitExpImps
+                             ( UnitTRef , ReqPosition , ReqKind )
                     END (*IF*)
                   END (*IF*) 
                 ; AcqCloseAfterLoad ( )
@@ -1389,7 +1398,8 @@ MODULE  FM3Compile
                     THEN <* ASSERT FALSE , "Sem file not loaded. " *>
                     END (*IF*) 
 
-                  ; EVAL RenumberLoadedUnitExpImps ( UnitTRef , ReqPosition )
+                  ; EVAL RenumberLoadedUnitExpImps
+                           ( UnitTRef , ReqPosition , ReqKind )
                   ; AcqCloseAfterLoad ( )
                   END (*IF*)
                   
@@ -1420,7 +1430,7 @@ MODULE  FM3Compile
                           THEN <* ASSERT FALSE , "Sem file not loaded. " *>
                           END (*IF*) 
                         ; EVAL RenumberLoadedUnitExpImps
-                                 ( UnitTRef , ReqPosition )
+                                 ( UnitTRef , ReqPosition , ReqKind )
                         ; UnitTRef ^ . UttState := Ust . UsSemLoaded
                         END 
                       ; AcqCloseAfterLoad ( ) 
