@@ -483,7 +483,167 @@ MODULE FM3ExpImp
              )
         END (*FOR*)
       END (*WITH*) 
-    END ImportAllDecls 
+    END ImportAllDecls
+    
+(*EXPORTED.*)
+; PROCEDURE RenumberLoadedUnitExpImps
+    ( IntoUnitTRef : FM3Units . UnitTRefTyp
+    ; IntoReqPosition : FM3Base . tPosition
+    ; IntoReqKind : FM3Base . UnitReqKindTyp 
+    )
+  : BOOLEAN (* Success *)
+  (* This for when a precompiled interface has been loaded by an export or
+     import.  Its precompiled [ex|im]ports can have different unit nos in this
+     compile run, so patch proxies' UnitNos.  Some could also be flawed.
+  *) 
+
+  = VAR RnuIntoUnitRef : FM3Units . UnitRefTyp
+  ; VAR RnuImpUnitAtomSet : IntSets . T 
+  
+  ; PROCEDURE RnuVisitProxy
+      ( <*UNUSED*> Ss : INTEGER
+      ; VAR Proxy : VarArray_Int_ExpImpProxy . ElemTyp  
+      )
+    (* PRE: IntoUnitTRef is on top of units stack. *)  
+
+    = VAR LRemoteUnitTRef : FM3Units . UnitTRefTyp
+    ; VAR LRemoteUnitRef : FM3Units . UnitRefTyp
+    ; VAR LRemoteUnitHash : FM3Base . HashLTyp
+
+    (* This is confusing.  "Into" refers to the just loaded, (previously
+       compiled) unit doing [ex|im]porting. "Remote" refers to a
+       (also previously compiled) unit that is being [ex|im]ported. "Proxy"
+       refers to the into-unit's view of the remote unit.  The proxy will
+       contain a now-obsolete UnitNo for the remote unit.  The file name
+       in the proxy will have to be used to locate the remote unit and
+       get its current UnitNo. 
+    *) 
+
+    ; BEGIN (*RnuVisitProxy*)
+        LRemoteUnitTRef
+          := FM3Compile . GetUnitTRefOfFileName ( Proxy . EipUnitFileName )
+        (*^ Same for any version or state of the [ex|im]port. *)
+      (* Renumber here: *) 
+      ; Proxy . EipUnitNo := LRemoteUnitTRef ^ . UttSelfUnitNo 
+      ; IF LRemoteUnitTRef . UttState = Ust . UsNew
+        THEN
+          FM3Compile . AcquireUnit
+            ( LRemoteUnitTRef
+            , Proxy . EipImportingUnitPosition
+            , Proxy . EipReqKind
+            )
+        ; IF LRemoteUnitTRef . UttState = Ust . UsSemNotFound
+          THEN
+            FM3Messages . ErrorArr
+              ( ARRAY OF REFANY
+                  { FM3Units . UnitReqKindTag ( Proxy . EipReqKind )
+                  , "ed unit \""
+                  , FM3Units . UnitAtomImage
+                      ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
+                  , "\" is not found."
+                  } 
+              , Proxy . EipImportingUnitPosition
+              , Ct := 0 (* Not an internal error. *) 
+              )
+          ; IntoUnitTRef ^ . UttHasExpImpErrors := TRUE
+
+          ELSE (* Found it. *)
+          (* Does its version match? *) 
+            LRemoteUnitRef := LRemoteUnitTRef . UttUnitRef
+          ; LRemoteUnitHash := LRemoteUnitTRef ^ . UttSrcFileHashL 
+          ; IF LRemoteUnitHash # FM3Base . HashLNull
+               AND Proxy . EipSrcFileHashL # FM3Base . HashLNull
+               AND LRemoteUnitHash # Proxy . EipSrcFileHashL
+            THEN
+              FM3Messages . ErrorArr
+                ( ARRAY OF REFANY
+                    { "Version of "
+                    , FM3Units. UnitReqKindTag ( Proxy . EipReqKind )
+                    , "ed, previously compiled unit \""
+                    , FM3Units . UnitAtomImage
+                        ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
+                    , "\" is incompatible."
+                    , FM3Messages . NLIndent2
+                    , "Expected hash = "
+                    , FM3Utils . LongHexImage ( Proxy . EipSrcFileHashL ) 
+                    , "; actual hash = " 
+                    , FM3Utils . LongHexImage ( LRemoteUnitHash ) 
+                    } 
+                , Proxy . EipImportingUnitPosition
+                , Ct := 0 (* Not an internal error. *) 
+                )
+            ; IntoUnitTRef ^ . UttHasExpImpErrors := TRUE 
+            ; LRemoteUnitTRef . UttState := Ust . UsSemBadVersion
+
+(*MAYBE: /\ Also do the above check on EipSrcFileTime? *) 
+
+            ELSE (* It's the expected version.*)
+              IF LRemoteUnitTRef ^ . UttHasExpImpErrors
+                 OR LRemoteUnitRef ^ . UntCodeErrorCt > 0
+              THEN
+                FM3Messages . ErrorArr
+                  ( ARRAY OF REFANY
+                      { FM3Units. UnitReqKindTag ( Proxy . EipReqKind )
+                      , "ed unit \""
+                      , FM3Units . UnitAtomImage
+                          ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
+                      , "\" has errors."
+                      } 
+                  , Proxy . EipImportingUnitPosition
+                  , Ct := 0 (* Not an internal error of IntoUnitTRef . *) 
+                  )
+              ; IntoUnitTRef ^ . UttHasExpImpErrors := TRUE
+              (* No contribution to UntCodeErrorCt. *) 
+              ; LRemoteUnitTRef . UttState := Ust . UsSemLoaded
+              ELSE (* This proxy is OK.*)
+                LRemoteUnitTRef . UttState := Ust . UsSemLoaded
+              END (*IF*) 
+            END (*IF*) 
+          END (*IF*) 
+        END (*IF*) 
+      END RnuVisitProxy
+
+  ; VAR LExpImpMap : VarArray_Int_ExpImpProxy . T
+                           (* /\ Unit nos. *) 
+
+  ; BEGIN (*RenumberLoadedUnitExpImps*)
+      IF IntoUnitTRef = NIL THEN RETURN TRUE END (*IF*)
+    ; RnuIntoUnitRef := IntoUnitTRef ^ . UttUnitRef
+    ; IF RnuIntoUnitRef = NIL THEN RETURN TRUE END (*IF*)
+    ; LExpImpMap := RnuIntoUnitRef ^ . UntExpImpMap 
+    ; IF LExpImpMap = NIL THEN RETURN TRUE END (*IF*)
+    ; RnuImpUnitAtomSet := IntSets . Empty ( ) (* Name atoms of units done. *) 
+    ; FM3Units . PushUnitT ( IntoUnitTRef ) (* In case any Message*. *) 
+    ; VarArray_Int_ExpImpProxy . ForAllTouchedInRange
+        ( LExpImpMap , Do := RnuVisitProxy )
+    ; IF IntoUnitTRef . UttHasExpImpErrors
+      THEN
+        FM3Messages . ErrorArr
+          ( ARRAY OF REFANY
+              { "Not loading \""
+              , RnuIntoUnitRef ^ . UntSrcFileSimpleName  
+              , "\", " 
+              , FM3Messages . NLIndent2 
+              , "because it "
+              , FM3Units . UnitReqKindImage ( IntoReqKind )
+              , "s an interface with errors."
+              }
+          , IntoReqPosition
+          , Ct := 0 (* Don't propagate to all transitive [ex|im]porters. *) 
+          )
+      ; RETURN FALSE 
+      END (*IF*) 
+    ; RnuImpUnitAtomSet := NIL
+    ; EVAL FM3Units . PopUnitT ( )
+    ; FM3Messages . InfoArr
+        ( ARRAY OF REFANY
+            { "Loaded earlier-compiled file \""
+            , RnuIntoUnitRef ^ . UntSrcFileSimpleName
+            , "\""
+            } 
+        )
+    ; RETURN TRUE 
+    END RenumberLoadedUnitExpImps
 
 (*EXPORTED.*)
 ; PROCEDURE Done ( ) 

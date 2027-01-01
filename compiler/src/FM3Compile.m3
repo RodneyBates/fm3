@@ -35,7 +35,8 @@ MODULE  FM3Compile
 ; IMPORT FM3CLOptions
 ; IMPORT FM3CLToks  
 ; IMPORT FM3Decls 
-; IMPORT FM3DisAsm 
+; IMPORT FM3DisAsm
+; IMPORT FM3ExpImp 
 ; IMPORT FM3Exprs 
 ; IMPORT FM3Files 
 ; IMPORT FM3Globals
@@ -58,18 +59,6 @@ MODULE  FM3Compile
 ; TYPE Urkt = FM3Base . UnitReqKindTyp
 ; TYPE Ust = FM3Units . UnitStateTyp
 
-; PROCEDURE UnitAtomImage ( Atom : FM3Base . AtomTyp ) : TEXT 
-
-  = VAR LResult : TEXT 
-
-  ; BEGIN (*UnitAtomImage*)
-      IF NOT FM3Atom_Text . Key
-               ( FM3Units . UnitsAtomDict , Atom , (*OUT*) LResult )
-      THEN LResult := ""
-      END
-    ; RETURN LResult 
-    END UnitAtomImage
-    
 (*EXPORTED.*)
 ; PROCEDURE GetUnitTRefOfFileName ( SrcFilePath : TEXT )
   : FM3Units . UnitTRefTyp
@@ -683,7 +672,14 @@ MODULE  FM3Compile
     *) 
 
     ; LUnitRef ^ . UntSrcFileHashL := UnitTRef ^ . UttSrcFileHashL
-    ; LUnitRef ^ . UntSrcFileTime := UnitTRef ^ . UttSrcFileTime 
+    ; LUnitRef ^ . UntSrcFileTime := UnitTRef ^ . UttSrcFileTime
+    ; UnitTRef ^ . UttHasExpImpErrors := LUnitRef ^ . UntCodeErrorCt > 0 
+    ; LUnitRef ^ . UntHasExpImpErrors := UnitTRef ^ . UttHasExpImpErrors
+
+    ; Wr . PutChar
+        ( LSemWrT , VAL ( ORD ( UnitTRef ^ . UttHasInternalErrors ) , CHAR ) ) 
+    ; Wr . PutChar
+        ( LSemWrT , VAL ( ORD ( UnitTRef ^ . UttHasExpImpErrors ) , CHAR ) ) 
     ; FM3UnsafeUtils . WrPutLongInt ( LSemWrT , UnitTRef ^ . UttSrcFileHashL )
     ; FM3UnsafeUtils . WrPutLongInt
         ( LSemWrT
@@ -727,7 +723,7 @@ MODULE  FM3Compile
           , Position 
           )
       END EmitSemFailureMsg
-
+(**********************************************************************
 ; PROCEDURE RenumberLoadedUnitExpImps
     ( IntoUnitTRef : FM3Units . UnitTRefTyp
     ; IntoReqPosition : FM3Base . tPosition
@@ -779,7 +775,8 @@ MODULE  FM3Compile
               ( ARRAY OF REFANY
                   { FM3Units . UnitReqKindTag ( Proxy . EipReqKind )
                   , "ed unit \""
-                  , UnitAtomImage ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
+                  , FM3Units . UnitAtomImage
+                      ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
                   , "\" is not found."
                   } 
               , Proxy . EipImportingUnitPosition
@@ -800,7 +797,8 @@ MODULE  FM3Compile
                     { "Version of "
                     , FM3Units. UnitReqKindTag ( Proxy . EipReqKind )
                     , "ed, previously compiled unit \""
-                    , UnitAtomImage ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
+                    , FM3Units . UnitAtomImage
+                        ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
                     , "\" is incompatible."
                     , FM3Messages . NLIndent2
                     , "Expected hash = "
@@ -824,7 +822,8 @@ MODULE  FM3Compile
                   ( ARRAY OF REFANY
                       { FM3Units. UnitReqKindTag ( Proxy . EipReqKind )
                       , "ed unit \""
-                      , UnitAtomImage ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
+                      , FM3Units . UnitAtomImage
+                          ( LRemoteUnitTRef ^ . UttUnitNameAtom ) 
                       , "\" has errors."
                       } 
                   , Proxy . EipImportingUnitPosition
@@ -882,7 +881,7 @@ MODULE  FM3Compile
         )
     ; RETURN TRUE 
     END RenumberLoadedUnitExpImps
-
+************************************************************************)
 ; PROCEDURE EnsureBuildDirExists
     ( UnitTRef : FM3Units . UnitTRefTyp ; ReqPosition : FM3Base . tPosition )
     (* PRE: UnitTRef ^ . UttUnitRef # NIL. *) 
@@ -1210,8 +1209,12 @@ MODULE  FM3Compile
          so a sem file's relevence can be checked w/o unpickling it all. Can't
          use Pickles for scalars. 
       *)
-      ; TRY 
-          UnitTRef ^ . UttSrcFileHashL
+      ; TRY
+          UnitTRef ^ . UttHasInternalErrors
+            := VAL ( ORD ( Rd . GetChar ( AcqFileRdT ) ) , BOOLEAN )  
+        ; UnitTRef ^ . UttHasExpImpErrors
+            := VAL ( ORD ( Rd . GetChar ( AcqFileRdT ) ) , BOOLEAN )  
+        ; UnitTRef ^ . UttSrcFileHashL
             := FM3UnsafeUtils . RdGetLongInt ( AcqFileRdT ) 
         ; UnitTRef ^ . UttSrcFileTime
             := FM3UnsafeUtils. LongIntToLongReal
@@ -1373,7 +1376,7 @@ MODULE  FM3Compile
                       IF UnitTRef ^. UttState # Ust . UsSemLoaded
                       THEN <* ASSERT FALSE , "Sem file not loaded. " *>
                       END (*IF*) 
-                    ; EVAL RenumberLoadedUnitExpImps
+                    ; EVAL FM3ExpImp . RenumberLoadedUnitExpImps
                              ( UnitTRef , ReqPosition , ReqKind )
                     END (*IF*)
                   END (*IF*) 
@@ -1398,7 +1401,7 @@ MODULE  FM3Compile
                     THEN <* ASSERT FALSE , "Sem file not loaded. " *>
                     END (*IF*) 
 
-                  ; EVAL RenumberLoadedUnitExpImps
+                  ; EVAL FM3ExpImp . RenumberLoadedUnitExpImps
                            ( UnitTRef , ReqPosition , ReqKind )
                   ; AcqCloseAfterLoad ( )
                   END (*IF*)
@@ -1429,7 +1432,7 @@ MODULE  FM3Compile
                           IF UnitTRef ^. UttState # Ust . UsSemLoaded
                           THEN <* ASSERT FALSE , "Sem file not loaded. " *>
                           END (*IF*) 
-                        ; EVAL RenumberLoadedUnitExpImps
+                        ; EVAL FM3ExpImp . RenumberLoadedUnitExpImps
                                  ( UnitTRef , ReqPosition , ReqKind )
                         ; UnitTRef ^ . UttState := Ust . UsSemLoaded
                         END 

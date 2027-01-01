@@ -451,9 +451,21 @@ MODULE FM3Units
       THEN LIdentChars := NIL
       END (*IF*)
     ; RETURN LIdentChars
-    END CharsOfIdentAtom 
+    END CharsOfIdentAtom
+
+(*EXPORTED.*)
+; PROCEDURE UnitAtomImage ( Atom : FM3Base . AtomTyp ) : TEXT 
+
+  = VAR LResult : TEXT 
+
+  ; BEGIN (*UnitAtomImage*)
+      IF NOT FM3Atom_Text . Key ( UnitsAtomDict , Atom , (*OUT*) LResult )
+      THEN LResult := ""
+      END
+    ; RETURN LResult 
+    END UnitAtomImage
     
-; BEGIN
+; BEGIN (*FM3Units*) 
     UnitsAtomDict  
       := FM3Atom_Text . New
            ( FM3Globals . InitUnitsCt 

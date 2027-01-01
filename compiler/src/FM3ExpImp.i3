@@ -72,6 +72,17 @@ INTERFACE FM3ExpImp
       & "(It's there via export/import,"
       & " but not transitively importable (2.5.1).)"
 
+; PROCEDURE RenumberLoadedUnitExpImps
+    ( IntoUnitTRef : FM3Units . UnitTRefTyp
+    ; IntoReqPosition : FM3Base . tPosition
+    ; IntoReqKind : FM3Base . UnitReqKindTyp 
+    )
+  : BOOLEAN (* Success *)
+  (* This for when a precompiled interface has been loaded by an export or
+     import.  Its precompiled [ex|im]ports can have different unit nos in this
+     compile run, so patch proxies' UnitNos.  Some could also be flawed.
+  *) 
+
 ; END FM3ExpImp
 .
 

@@ -134,6 +134,7 @@ INTERFACE FM3Units
       ; UntKind := UnitKindTyp . UkNull 
       ; UntUnsafe : BOOLEAN := FALSE  
       ; UntHasStdUnitPragma : BOOLEAN := FALSE (* Has the FM3_STDUNIT pragma. *)
+      ; UntHasExpImpErrors : BOOLEAN := FALSE
       END (*UnitTyp*)
 
 ; VAR (* So debugger can see it.*) UnitTypSize := BYTESIZE ( UnitTyp ) 
@@ -172,6 +173,7 @@ INTERFACE FM3Units
         , UntKind := UnitKindTyp . UkNull 
         , UntUnsafe := FALSE  
         , UntHasStdUnitPragma := FALSE 
+        , UntHasExpImpErrors := FALSE
         }
 
 ; PROCEDURE MakeUnitFieldsNull ( UnitRef : UnitRefTyp )
@@ -293,8 +295,9 @@ INTERFACE FM3Units
             excluding errors depending on the contents of validly [ex|im]ported
             interfaces.  These are not counted in UntCodeErrorCt, so as not to 
             precipitate a tsunami of error messages on the entire transitive
-            closure of [ex|im]ported by. 
-        *) 
+            closure of [ex|im]ported by.
+        *)
+       ; UttHasInternalErrors := FALSE (* = UntCodeErrorCt > 0 *) 
       END (*UnitTTyp*)
 
 ; VAR (* So debugger can see it.*) UnitTTypSize := BYTESIZE ( UnitTTyp ) 
@@ -355,9 +358,9 @@ INTERFACE FM3Units
 ; PROCEDURE CharsOfIdentAtom
     ( UnitTRef : UnitTRefTyp ; Atom : FM3Base . AtomTyp )
   : FM3Atom_OAChars . KeyTyp (* Which is ARRAY OF CHAR. *) 
-;
- END FM3Units
 
+; PROCEDURE UnitAtomImage ( Atom : FM3Base . AtomTyp ) : TEXT 
 
+; END FM3Units
 .
 
