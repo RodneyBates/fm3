@@ -21,6 +21,7 @@ MODULE FM3Units
 ; IMPORT FM3Base
 ; IMPORT FM3CLOptions 
 ; IMPORT FM3Decls
+; IMPORT FM3ExpImpProxy 
 ; IMPORT FM3Exprs 
 ; IMPORT FM3Units
 ; IMPORT FM3Globals 
@@ -295,7 +296,7 @@ MODULE FM3Units
     ; LUnitRef ^ . UntExpImpIdSet := IntSets . Empty ( )
     ; LUnitRef ^ . UntExpImpMap
         := VarArray_Int_ExpImpProxy . New
-             ( ExpImpProxyNull
+             ( FM3ExpImpProxy . ProxyNull
              , Ranges_Int . RangeTyp { 0 , FM3Globals . InitImportsCt - 1 } 
              )
     ; VarArray_Int_ExpImpProxy . Touch

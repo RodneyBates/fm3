@@ -79,7 +79,7 @@ INTERFACE FM3Units
       ; UntBuildDirPath : TEXT := NIL 
       (* ^Same for pass1 output, patch stack, and pass2 output files. *)
       
-      (* UntSrcFileHashL and UntSrcFileTim duplicate similarly-named fields
+      (* UntSrcFileHashL and UntSrcFileTime duplicate similarly-named fields
          of UnitTTyp, because, at times, only one of the two exists.
       *) 
       ; UntSrcFileHashL : FM3Base . HashLTyp := FM3Base . HashLNull 
@@ -127,7 +127,7 @@ INTERFACE FM3Units
             which are all lower-numbered. *)
       ; UntInfoCt := 0 
       ; UntWarningCt := 0
-      ; UntCodeErrorCt := 0 (* Other compile errors. *)
+      ; UntCodeErrorCt := 0 (* See note on UttHasExpImpErrors. *)
       ; UntNextDeclNo : INTEGER := 1
       ; UntStdTok : FM3SrcToks . TokTyp := FM3Base . TokNull
         (* ^Derived from unit file name. *)
@@ -289,8 +289,11 @@ INTERFACE FM3Units
       ; UttState := UnitStateTyp . UsNull
       ; UttInExpImpCycle : BOOLEAN := FALSE
       ; UttHasExpImpErrors := FALSE
-        (* ^Only errors that make some [ec|im]port unusable.
-            Not including errors involving validly [ex|im]ported interfaces.
+        (* ^Only errors that make some [ex|im]port unavailable or unusable,
+            excluding errors depending on the contents of validly [ex|im]ported
+            interfaces.  These are not counted in UntCodeErrorCt, so as not to 
+            precipitate a tsunami of error messages on the entire transitive
+            closure of [ex|im]ported by. 
         *) 
       END (*UnitTTyp*)
 
@@ -315,18 +318,6 @@ INTERFACE FM3Units
        and unit numbers (which have the same value) directly into UnitTRefs.
     *)
     (* INVARIANT: Atom is in UnitTMap IFF its in UnitsAtomDict. *) 
-
-; CONST ExpImpProxyNull
-    = FM3ExpImpProxy . T
-        { EipUnitFileName := "" 
-        , EipUnitNo := FM3Globals . UnitNoNull
-          (* ^Null means present but not usable. *)
-        , EipDeclNo := FM3Globals . DeclNoNull
-        , EipImportingUnitNo := FM3Globals . UnitNoNull
-        , EipUnitNameAtom := FM3Base . AtomNull 
-        , EipImportingUnitPosition := FM3Base . PositionNull
-        , EipReqKind := FM3Base . UnitReqKindTyp . UrkNull  
-        } 
 
 ; PROCEDURE NewUnitTRef ( ) : UnitTRefTyp
   (* Allocate a UnitTTyp (transient), initialize non-constant fields, 
